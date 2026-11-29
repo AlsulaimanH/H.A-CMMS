@@ -7,8 +7,11 @@
 // Two homes for this same file: inside Google (Apps Script, *.googleusercontent.com) or a copy on GitHub Pages (STATIC).
 // The GitHub copy is the page itself, not a frame inside another site, so iPhones keep the sign-in after Safari is closed.
 var STATIC = !/(^|\.)googleusercontent\.com$/i.test(location.hostname);
-if (STATIC) document.write('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="H.A CMMS"><meta name="theme-color" content="#17453c"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><title>H.A CMMS</title>' +
-  (/[?&](board|wo|book)=/.test(location.search) ? '' : '<link rel="manifest" href="manifest.json">') +      // the board / signature / booking pages keep their own address on the home screen
+var BOARD_PG = /[?&]board=/.test(location.search);
+if (STATIC) document.write('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="' + (BOARD_PG ? 'لوحة الفنيين' : 'H.A CMMS') + '"><meta name="theme-color" content="#17453c"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><title>H.A CMMS</title>' +
+  // the signature / booking pages keep their own address on the home screen. The board: iPhone saves its own address (with the board code);
+  // Android needs a manifest to install it as an app: manifest-board.json opens "?board=saved", the code kept on the phone.
+  (BOARD_PG ? (/Android/i.test(navigator.userAgent) ? '<link rel="manifest" href="manifest-board.json">' : '') : /[?&](wo|book|verify)=/.test(location.search) ? '' : '<link rel="manifest" href="manifest.json">') +
   '<script src="config.js?v=' + Date.now() + '"><\/script>');
 </script>
 <style>
@@ -93,6 +96,9 @@ canvas.sig{border:1px dashed #8a9a93;border-radius:8px;background:#fff;touch-act
 .vas{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:7px 12px;background:#fbfaf6;border-bottom:1px solid #e4e1d8}.vas>span:first-child{letter-spacing:.08em;margin-inline-end:4px}.vas button{border:0;background:none;padding:6px 12px;border-radius:999px;font:inherit;font-size:14px;cursor:pointer;color:#33413c}.vas button.on{background:#17453c;color:#fff;font-weight:600}.vasn{margin-inline-start:auto;color:#9a6b00}
 .ascroll{display:block;max-height:230px}.ascroll label{display:flex;gap:8px;align-items:center;padding:4px 0}.ascroll input[type=checkbox]{width:auto;margin:0;flex:none}
 .obx{background:#fff4d6;border-bottom:1px solid #e8c768;padding:8px 14px;font-size:14px}
+table.t .num{text-align:center;white-space:nowrap}table.t tr.tot td{font-weight:700;background:#f4f6f5}
+.isteps{margin:10px 0;padding-inline-start:22px}.isteps li{margin:12px 0;line-height:1.6}.isteps b{color:#17453a}.ishare{display:inline-block;vertical-align:-4px;width:20px;height:20px}
+.kdef{font-size:12px;color:#5b6b66;margin:4px 0;padding-inline-start:18px}
 #spx[data-mode=close] .srcSel,#spx[data-mode=close] .m-parts,#spx[data-mode=parts] .m-close{display:none}
 </style>
 </head>
@@ -116,8 +122,9 @@ function staticBoot() {
   });
   var c = {}; try { c = JSON.parse(localStorage.getItem('cmms_cfg') || '{}') || {}; } catch (e) {}
   try { if (/^[0-9a-f]{8,40}$/.test(q.dev || '') && !localStorage.getItem('cmms_dev')) localStorage.setItem('cmms_dev', q.dev); } catch (e) {}      // a board phone coming from the old link keeps its id
+  try { if (q.board === 'saved') q.board = localStorage.getItem('cmms_board_key') || ''; else if (/^[0-9a-f]{8,40}$/i.test(q.board || '')) localStorage.setItem('cmms_board_key', q.board); } catch (e) {}      // the board app installed on Android opens with "saved"
   if (q.dev != null) { try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])dev=[^&]*&?/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) {} }
-  return { a: q.a || '', wo: q.wo || '', t: q.t || '', book: q.book || '', b: q.b || '', board: q.board || '', via: q.via === 'board' ? 'board' : '', me: String(q.me || '').slice(0, 20), other: String(q.other || '').slice(0, 60),
+  return { a: q.a || '', wo: q.wo || '', t: q.t || '', book: q.book || '', b: q.b || '', board: q.board || '', verify: String(q.verify || '').slice(0, 30), v: String(q.v || '').slice(0, 40), via: q.via === 'board' ? 'board' : '', me: String(q.me || '').slice(0, 20), other: String(q.other || '').slice(0, 60),
     ready: !!c.ready, company: c.company || 'H.A CMMS', trades: c.trades || [], roles: c.roles || [], url: c.url || '', site: c.site || '', cfgOk: !!(c.trades && c.trades.length) };
 }
 // GitHub copy: google.script.run is replaced by a POST to the Apps Script link (doPost runs the same api()).
@@ -181,6 +188,11 @@ var AR = {
   'Closed orders older than':'الطلبات المقفلة الأقدم من','are not loaded at sign-in, to keep the system fast.':'ما تنحمل عند الدخول عشان يظل النظام سريع.','Search older orders':'البحث في الطلبات الأقدم','Load history older than':'تحميل السجل الأقدم من','Counts and costs above include the loaded orders only.':'الأرقام والتكاليف فوق تشمل الطلبات المحمّلة فقط.','Type in the search box first (order number, location, asset, occupant…)':'اكتب في مربع البحث أولاً (رقم الطلب، الموقع، الأصل، الساكن…)','older orders found':'طلب أقدم','first 300 — refine the search':'أول 300 — حدّد البحث أكثر','Type something to search for':'اكتب شي للبحث',
   'Building':'المبنى','Reopen':'إعادة فتح','Reopen work order':'إعادة فتح أمر العمل','It goes back to "Signed": verify and close it again after your changes.':'يرجع لحالة "موقّع": عدّل اللي تبي ثم تحقق وأقفله من جديد.','It goes back to work: close it again when done.':'يرجع للعمل: أقفله من جديد بعد ما يخلص.','Why is it reopened?':'سبب إعادة الفتح','Write why the order is reopened':'اكتب سبب إعادة الفتح','Only a closed order can be reopened':'إعادة الفتح للطلبات المقفلة فقط','Changes':'التعديل','Can be corrected or reopened for':'يمكن تعديله أو إعادة فتحه خلال','Final: closed more than 8 hours ago':'نهائي: مقفل من أكثر من 8 ساعات','This order was closed more than 8 hours ago and can no longer be changed':'هذا الطلب مقفل من أكثر من 8 ساعات وما يمكن تعديله','Change trade':'تغيير التخصص','Number of technicians':'عدد الفنيين','Labor':'العمالة','Labor time':'ساعات العمل','The order moves to the new trade\'s supervisor and board. Assigned technicians stay; reassign if needed.':'الطلب ينتقل لمشرف ولوحة التخصص الجديد. الفنيين المسندين يظلون، وأعد الإسناد إذا تحتاج.','technician-hours':'ساعة فني','Correct':'تعديل','Correct labor':'تعديل ساعات العمل','The change is written in the order history with the old and new values.':'التعديل ينسجّل في سجل الطلب بالقيمة القديمة والجديدة.','Labor can be corrected here on closed orders. Before closing, correct it when you verify and close.':'تعديل الساعات هنا للطلبات المقفلة. قبل الإقفال، عدّلها وقت التحقق والإقفال.','Choose your trade: a supervisor creates orders for his trade only':'اختر تخصصك: المشرف ينشئ طلبات لتخصصه فقط','Phones':'الجوالات','registered':'مسجّل','Locked':'مقفلة','Open registration':'فتح التسجيل','Lock registration':'قفل التسجيل','Locked: only the registered phones can open this board':'تم القفل: الجوالات المسجلة بس تقدر تفتح اللوحة','Registration is open':'التسجيل مفتوح','Registered phones':'الجوالات المسجلة','Each phone is registered when the technician picks his name. Remove the phone of a technician who left, or an old phone.':'كل جوال ينسجّل لما يختار الفني اسمه. احذف جوال الفني اللي ترك الشغل أو الجوال القديم.','Registered':'التسجيل','Last seen':'آخر دخول','name not linked yet':'الاسم ما انربط بعد','No phones yet.':'ما فيه جوالات بعد.','This board is locked to registered phones. Ask your supervisor.':'اللوحة مقفلة على الجوالات المسجلة. كلّم المشرف.','Registration is closed on this board. Ask your supervisor.':'التسجيل مقفل في هذي اللوحة. كلّم المشرف.','This browser cannot be registered. Open the board in Chrome or Safari.':'هذا المتصفح ما يقبل التسجيل. افتح اللوحة من Chrome أو Safari.','Too many phones on this board. Ask your supervisor.':'جوالات كثيرة مسجلة في اللوحة. كلّم المشرف.','My name is not in the list, or it is spelled wrong':'اسمي مو موجود في القائمة، أو مكتوب غلط','Your full name':'اسمك الكامل','You can work straight away. The engineer will add or correct your name.':'تقدر تشتغل على طول، والمهندس بيضيف اسمك أو يصححه.','waiting for the engineer to add your name':'بانتظار المهندس يضيف اسمك','Your name was added by the engineer':'المهندس أضاف اسمك','The engineer did not accept the name. Choose your name from the list.':'المهندس ما قبل الاسم. اختر اسمك من القائمة.','Write your full name':'اكتب اسمك الكامل','Too many names are waiting for the engineer. Ask your supervisor.':'فيه أسماء كثيرة تنتظر المهندس. كلّم المشرف.','Technician names to add':'أسماء فنيين تنتظر الإضافة','Review':'مراجعة','Technician name':'اسم فني','Typed on the':'كتبه في لوحة','board':'','He is already in the system':'موجود في النظام','Choose him':'اختره','Correct his name in the list to the typed one (technicians without an account)':'صحّح اسمه في القائمة للاسم المكتوب (للفنيين بدون حساب)','Link to him':'اربطه','He is not in the system':'مو موجود في النظام','Add as a new technician':'أضفه فني جديد','Reject (wrong or duplicate)':'رفض (غلط أو مكرر)','orders updated':'طلب تحدّث','without account':'بدون حساب','Who are you?':'مين أنت؟','Choose your name once. It is saved on this phone.':'اختر اسمك مرة وحدة، وينحفظ على هذا الجوال.','Hello':'مرحباً','Not you? Change':'مو أنت؟ غيّر','Tap an order to open its page: your name is already chosen, record the parts and take the occupant\'s signature.':'اضغط على الطلب يفتح صفحته: اسمك مختار، سجّل القطع وخذ توقيع الساكن.','Assigned to you':'المسندة لك','Other orders of the trade':'باقي طلبات التخصص','Technicians board':'لوحة الفنيين','Technicians boards':'لوحات الفنيين','Enter the 4-digit code from your supervisor':'اكتب الرمز (4 أرقام) اللي يعطيك إياه المشرف','Open board':'فتح','Refresh':'تحديث','Tap an order to open its page: choose your name, record the parts and take the occupant\'s signature.':'اضغط على الطلب يفتح صفحته: اختر اسمك، وسجّل القطع، وخذ توقيع الساكن.','Sign out of this board':'الخروج من اللوحة','One QR per trade for the technicians\' room. The technician scans it and types the PIN you tell him. Changing the code makes the old QR and PIN stop working.':'QR لكل تخصص يتعلق في غرفة الفنيين. الفني يصوره ويكتب الرمز اللي تقوله له. تغيير الكود يوقف الـ QR والرمز القديمين.','Off':'مطفأة','Print QR':'طباعة QR','New code and PIN':'كود ورمز جديد','Turn off':'إيقاف','Turn on':'تشغيل','The printed QR and the current PIN will stop working. Print the new QR and tell the technicians the new PIN.':'الـ QR المطبوع والرمز الحالي بيتوقفون. اطبع الـ QR الجديد وبلّغ الفنيين بالرمز الجديد.','This board is not valid. Ask your supervisor for the new code.':'هذي اللوحة غير صالحة. اطلب الكود الجديد من المشرف.','Too many wrong attempts. Try again in an hour.':'محاولات خاطئة كثيرة. حاول بعد ساعة.','Wrong PIN':'الرمز غلط','Maximum bookings in the same window (0 = automatic)':'أقصى عدد حجوزات في نفس الفترة (0 = تلقائي)','The maximum applies to':'الحد ينطبق على','Each trade separately':'كل تخصص لحاله','All trades together':'كل التخصصات مع بعض','Automatic: the number of technicians in the trade × visits per technician. With a maximum, the occupant cannot book a window once it has that many appointments.':'التلقائي: عدد فنيي التخصص × زيارات الفني. ولو حددت رقم، الفترة تقفل على الساكن أول ما توصل هذا العدد من المواعيد.','Full':'ممتلئة','The maximum bookings in one window is not valid':'أقصى عدد حجوزات غير صحيح','Booked':'محجوز','Take and start':'استلم وابدأ العمل','This work order is not assigned to you':'أمر العمل هذا غير مسند لك','Saved. Target times updated on':'تم الحفظ. تحدّث الموعد المستهدف في','open orders':'طلب مفتوح','Blocked':'محجوب','weekly':'أسبوعي','Blocked time':'وقت محجوب','Occupants cannot book this time. Move the appointment here anyway?':'الساكن ما يقدر يحجز هذا الوقت. تنقل الموعد هنا على كل حال؟','Move anyway':'انقل على كل حال','Drag a card to another day or time to move the appointment. Click an empty cell to block that time.':'اسحب البطاقة ليوم أو وقت ثاني عشان تنقل الموعد. واضغط على خانة فاضية عشان تحجب الوقت.','whole day':'اليوم كامل','Unblock':'إلغاء الحجب','Block a time':'حجب وقت','Block':'حجب','This window only':'هذي الفترة فقط','The whole day':'اليوم كامل','All trades':'كل التخصصات','Reason (optional)':'السبب (اختياري)','Holiday, training…':'إجازة، تدريب…','Every week on':'كل أسبوع يوم','Unblocked':'تم إلغاء الحجب','This blocked time is not in your trade':'هذا الحجب مو من تخصصك','Choose your trade: a supervisor blocks times for his trade only':'اختر تخصصك: المشرف يحجب أوقات تخصصه فقط','Choose a day that has not passed':'اختر يوم ما فات','Too many blocked times. Remove old ones first.':'الأوقات المحجوبة كثيرة. احذف القديمة أول.','Appointments':'المواعيد','Previous week':'الأسبوع السابق','This week':'هذا الأسبوع','Next week':'الأسبوع الجاي','appointments':'موعد','missed':'فات موعدها','Other times':'أوقات أخرى','Open orders without an appointment':'طلبات مفتوحة بدون موعد','set by the office':'حدده المكتب','Today':'اليوم','Tomorrow':'بكرة','Appointment':'الموعد','Missed appointment':'فات موعد الساكن','booked by the occupant':'حجزه الساكن','set by':'حدده','No appointment':'لا يوجد موعد','Change':'تغيير','Set appointment':'تحديد موعد','Visit appointment':'موعد الزيارة','Time':'الوقت','Set after agreeing with the occupant. Here the number of visits per window is not limited.':'يُحدَّد بعد الاتفاق مع الساكن. هنا ما فيه حد لعدد الزيارات في الفترة.','Booking link for the occupant':'رابط الحجز للساكن','Clear appointment':'إلغاء الموعد','Choose a day and a time':'اختر اليوم والوقت','Maintenance visit appointment':'موعد زيارة الصيانة','Order':'الطلب','Your appointment is booked':'تم حجز موعدكم','Your appointment':'موعدكم','This work order is closed. Thank you.':'تم إغلاق الطلب. شكراً لكم.','This is an emergency order: the technician will come straight away. No appointment is needed.':'هذا طلب طارئ: الفني بيحضر مباشرة، وما يحتاج موعد.','The work has already started.':'العمل بدأ بالفعل.','The appointment is less than 2 hours away and can no longer be changed here. Please call us if needed.':'باقي على الموعد أقل من ساعتين وما يمكن تغييره من هنا. نرجو التواصل معنا عند الحاجة.','Change the time':'تغيير الوقت','Choose a suitable time':'اختر الوقت المناسب','No times are available at the moment. Please call us.':'ما فيه أوقات متاحة حالياً. نرجو التواصل معنا.','You can change the time from this link up to 2 hours before the visit.':'تقدر تغيّر الوقت من نفس الرابط لين ساعتين قبل الزيارة.','This time is no longer available. Please choose another.':'هذا الوقت ما عاد متاح. اختر وقت ثاني.','The appointment can no longer be changed. Please call us.':'ما يمكن تغيير الموعد الحين. نرجو التواصل معنا.','This work order is closed':'الطلب مقفل','An emergency order does not need an appointment: the technician comes straight away':'الطلب الطارئ ما يحتاج موعد: الفني يحضر مباشرة','The work has already started':'العمل بدأ بالفعل','This time has already passed':'هذا الوقت فات','Visit booking by the occupant':'حجز الساكن لموعد الزيارة','Working days':'أيام العمل','Visits from':'الزيارات من','Visits until':'الزيارات إلى','Window length':'طول الفترة','Days ahead the occupant can book':'كم يوم قدام يقدر يحجز','Visits per technician in one window':'زيارات الفني في الفترة الوحدة','Choose at least one working day for visits':'اختر يوم عمل واحد على الأقل','Visit hours are not valid':'ساعات الزيارة غير صحيحة','Visit window is not valid':'طول الفترة غير صحيح','Booking days or visits per technician are not valid':'أيام الحجز أو زيارات الفني غير صحيحة','raised by the occupant':'رفعه الساكن','preventive maintenance':'صيانة وقائية','raised by':'رفعه','Stuck':'عالق','Parts stuck':'قطع عالقة','Candidate for replacement':'مرشح للاستبدال','corrective orders in the last':'طلب تصحيحي خلال آخر','days':'يوم','repair cost':'تكلفة الإصلاح','Assets that keep failing':'أصول كثيرة الأعطال','failures':'أعطال','last':'آخرها','There is an open work order at this location':'يوجد طلب مفتوح لنفس الموقع','for the same trade':'ونفس التخصص','If it is the same fault, open that order and add a note instead. If it is a different fault, carry on.':'إذا نفس العطل، افتح الطلب الموجود وأضف ملاحظة بدل طلب جديد. إذا عطل مختلف، كمّل.','WhatsApp: on the way':'واتساب: الفني في الطريق','WhatsApp: ask for a time':'واتساب: طلب موعد','WhatsApp: work done':'واتساب: تم العمل','This work order is not in your trade':'أمر العمل هذا ليس من تخصصك','Clear filters':'مسح الفلاتر','orders':'طلب','assigned to you, waiting on you, or that you created, approved or asked parts for':'المسندة لك، أو اللي تنتظرك، أو اللي أنشأتها أو اعتمدتها أو طلبت لها قطع','with these filters':'بهذي الفلاتر',
   'Occupant':'الساكن','Occupants':'السكان','Search by unit, name or phone…':'ابحث بالوحدة أو الاسم أو الجوال…','WhatsApp':'واتساب','No occupant on file for this location':'لا يوجد ساكن مسجّل لهذا الموقع',
+  'Printed':'طباعة','Not found in the system':'غير موجود في النظام','This paper may not be a copy printed from the system. Check it with the maintenance office.':'ممكن هذي الورقة ما تكون مطبوعة من النظام. تأكد منها مع مكتب الصيانة.','Work order from the system':'أمر عمل صادر من النظام','This page shows the order as it is in the system now. Compare it with the paper.':'هذي الصفحة تعرض الطلب مثل ما هو في النظام الحين. قارنها بالورقة.','Not yet':'لم يتم بعد','Printed copies':'النسخ المطبوعة','Checked at':'وقت التحقق','Signed by staff':'وقّعه الموظف','Not required for this location':'غير مطلوب لهذا الموقع',
+  'Install the app first':'ثبّت التطبيق أول','The technicians board works only from the app on your phone. Install it once (it takes a few seconds), then open it from the home screen.':'لوحة الفنيين تشتغل من التطبيق على جوالك فقط. ثبّته مرة وحدة (ياخذ ثواني)، وبعدها افتحه من الشاشة الرئيسية.','Installed. Close this page and open the app from your home screen.':'تم التثبيت. سكّر هذي الصفحة وافتح التطبيق من الشاشة الرئيسية.','Install the app':'تثبيت التطبيق','Steps':'الخطوات','Tap the Share button':'اضغط زر المشاركة','at the bottom of Safari (on iPad: at the top).':'تحت في Safari (في الآيباد: فوق).','in the address bar.':'في شريط العنوان.','Scroll down and tap "Add to Home Screen".':'انزل تحت واضغط "إضافة إلى الشاشة الرئيسية".','Tap "Add" at the top.':'اضغط "إضافة" فوق.','Open the app from your home screen and enter the PIN from your supervisor.':'افتح التطبيق من الشاشة الرئيسية واكتب الرمز اللي يعطيك إياه المشرف.','This page is open inside another app. Open it in Safari first:':'الصفحة مفتوحة داخل تطبيق ثاني. افتحها في Safari أول:','tap ⋯ (or the compass icon) and choose "Open in Safari". Or copy the link and paste it in Safari.':'اضغط ⋯ (أو أيقونة البوصلة) واختر "فتح في Safari". أو انسخ الرابط والصقه في Safari.','Copy link':'نسخ الرابط','Tap the menu ⋮ at the top of Chrome.':'اضغط القائمة ⋮ فوق في Chrome.','Tap "Install app" or "Add to Home screen".':'اضغط "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية".','Tap "Install".':'اضغط "تثبيت".','Samsung Internet: menu ≡ › "Add page to" › "Home screen".':'متصفح سامسونج: القائمة ≡ › "إضافة الصفحة إلى" › "الشاشة الرئيسية".','Already installed? Open it from your home screen. If your supervisor changed the board code, delete the old icon and install again from the new QR.':'مثبّت من قبل؟ افتحه من الشاشة الرئيسية. ولو المشرف غيّر كود اللوحة، احذف الأيقونة القديمة وثبّت من الـ QR الجديد.','Problem installing? Ask your supervisor.':'عندك مشكلة بالتثبيت؟ كلّم المشرف.',
+  'Same fault':'نفس العطل','Different fault — create a new order':'عطل مختلف — إنشاء طلب جديد','You must choose one. Same fault: the report is added to that order (no new order). Different fault: a new order is created.':'لازم تختار واحد. نفس العطل: البلاغ ينضاف للطلب المفتوح (بدون طلب جديد). عطل مختلف: ينشأ طلب جديد.','Choose: same fault or different fault':'اختر: نفس العطل أو عطل مختلف','Possible duplicate: there is an open work order at this location. Choose: same fault or different fault.':'احتمال طلب مكرر: فيه طلب مفتوح لنفس الموقع. اختر: نفس العطل أو عطل مختلف.','Added to the open order':'انضاف للطلب المفتوح','Reported again':'بلاغ متكرر لنفس العطل','Cancel as duplicate':'إلغاء كمكرر','This order is cancelled and linked to the original order. The original order keeps a record of it.':'هذا الطلب ينلغى وينربط بالطلب الأصلي، والطلب الأصلي يحتفظ بسجل له.','Original order (the one that stays open)':'الطلب الأصلي (اللي يبقى مفتوح)','Another order number':'رقم طلب آخر','Choose the original order':'اختر الطلب الأصلي','Choose another work order':'اختر طلب ثاني','Original work order not found':'الطلب الأصلي غير موجود','Only an order that has not started can be cancelled as a duplicate':'الإلغاء كمكرر للطلبات اللي ما بدأ العمل فيها فقط','Cancelled as duplicate':'أُلغي كمكرر','Cancelled as duplicate of':'ملغي كمكرر للطلب','Duplicate linked':'رُبط طلب مكرر','Duplicate':'مكرر','Duplicates':'طلبات مكررة مرتبطة','times':'مرات','Checked for duplicates — different fault':'تم التحقق من التكرار — عطل مختلف','Duplicate check':'فحص التكرار','different fault from':'عطل مختلف عن','Reopened':'أُعيد فتحه',
+  'KPI report':'تقرير المؤشرات','Monthly KPI report':'تقرير مؤشرات الأداء الشهري','Month':'الشهر','Choose a month':'اختر الشهر','The month has not ended: the figures are preliminary.':'الشهر ما خلص: الأرقام مبدئية.','Orders received':'الطلبات المستلمة','Work finished':'الأعمال المنجزة','On-time (SLA)':'الإنجاز في الوقت (SLA)','Backlog at month end':'المتراكم نهاية الشهر','Overdue at month end':'المتأخر نهاية الشهر','PM compliance':'الالتزام بالصيانة الوقائية','Rework rate':'نسبة تكرار العطل','Avg response (h)':'متوسط الاستجابة (ساعة)','Avg resolution (h)':'متوسط الإنجاز (ساعة)','Volume':'حجم العمل','Closed in the month':'أُغلقت خلال الشهر','Cancelled as duplicates':'أُلغيت كمكررة','Repeat reports added to open orders':'بلاغات متكررة انضافت لطلبات مفتوحة','Target time by priority':'الوقت المستهدف حسب الأولوية','Target (h)':'المستهدف (ساعة)','Finished':'المنجز','On time':'في الوقت','Quality':'الجودة','Rework (repeat fault within 30 days)':'تكرار العطل (خلال 30 يوم)','Closed with occupant signature':'أُغلقت بتوقيع الساكن','No signature needed (location rule)':'لا يحتاج توقيع (حسب الموقع)','Appointments in the month':'المواعيد خلال الشهر','Appointments kept':'المواعيد الملتزم بها','Missed appointments':'المواعيد الفائتة','Preventive maintenance':'الصيانة الوقائية','PM orders due':'أوامر وقائية مستحقة','PM done':'المنجز منها','PM done on time':'المنجز في الوقت','Spare parts and cost':'قطع الغيار والتكلفة','Spare parts requests (SPR)':'طلبات قطع الغيار (SPR)','Avg time until the parts are on site (days)':'متوسط وصول القطع للموقع (يوم)','Technician-hours':'ساعات عمل الفنيين','Labor cost':'تكلفة العمالة','Parts cost':'تكلفة القطع','Total maintenance cost':'إجمالي تكلفة الصيانة','By trade':'حسب التخصص','Received':'المستلم','Backlog':'المتراكم','Technicians performance':'أداء الفنيين','Orders finished':'الطلبات المنجزة','Assets with the most faults':'الأصول الأكثر أعطالاً','Corrective orders':'أوامر تصحيحية','How the figures are worked out':'طريقة الحساب','KPI report from the system':'تقرير مؤشرات صادر من النظام','These are the figures recorded when the report was printed. Compare them with the paper.':'هذي الأرقام المسجلة وقت طباعة التقرير. قارنها بالورقة.','Preliminary — the month had not ended':'مبدئي — الشهر ما كان خالص','Report':'التقرير',
+  'On time: the work was finished (occupant signature, or closing) by the target time of the order.':'في الوقت: انتهى العمل (توقيع الساكن أو الإقفال) قبل الموعد المستهدف للطلب.','Response: from creating the order to starting the work. Resolution: from creating the order to finishing the work.':'الاستجابة: من إنشاء الطلب إلى بدء العمل. الإنجاز: من إنشاء الطلب إلى انتهاء العمل.','Backlog: orders created before the end of the month whose work was not finished by then.':'المتراكم: طلبات أُنشئت قبل نهاية الشهر وما خلص شغلها لين نهايته.','Preventive: orders due in the month (cancelled ones are not counted).':'الوقائية: الأوامر المستحقة خلال الشهر (الملغاة ما تنحسب).','Rework: a corrective order on the same asset (or the same location without an asset) within 30 days of an earlier one.':'تكرار العطل: أمر تصحيحي على نفس الأصل (أو نفس الموقع لو بدون أصل) خلال 30 يوم من أمر سابق.','Cost: the orders closed in the month.':'التكلفة: الطلبات المقفلة خلال الشهر.',
   'HVAC':'تكييف','Plumbing':'سباكة','Electrical':'كهرباء','Mechanical':'ميكانيكا','Fire Fighting':'مكافحة حريق','Civil':'مدني','General Maintenance':'صيانة عامة'
 };
 
@@ -331,9 +343,11 @@ function dupOrders(nodeId, trade) {
 function dupWarn(form) {
   var box = form && form.querySelector('[data-dup]'); if (!box) return;
   var nid = (form.querySelector('[name=nodeId]') || {}).value || '', list = dupOrders(nid, formTrade(form));
+  // A choice is required before saving: same fault (the report goes on that order, no new order) or a different fault.
   box.innerHTML = list.length ? '<div class="note" style="border-color:#e0a800;background:#fff8e1;margin:0 0 10px"><b>⚠️ ' + t('There is an open work order at this location') + (formTrade(form) ? ' ' + t('for the same trade') : '') + ':</b>' +
-    list.slice(0, 5).map(function (o) { return '<div class="sm" style="margin-top:4px"><button type="button" class="link" data-act="go" data-n="order" data-id="' + esc(o.id) + '">' + esc(o.id) + '</button> · ' + t(o.status) + ' · ' + esc(String(o.desc).split('\n')[0].slice(0, 70)) + ' · ' + ago(o.createdAt) + '</div>'; }).join('') +
-    '<div class="sm muted" style="margin-top:6px">' + t('If it is the same fault, open that order and add a note instead. If it is a different fault, carry on.') + '</div></div>' : '';
+    list.slice(0, 5).map(function (o) { return '<label class="sm" style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;cursor:pointer"><input type="radio" name="dupPick" value="' + esc(o.id) + '" style="width:auto;margin-top:3px"><span><b>' + t('Same fault') + '</b> — <button type="button" class="link" style="padding:0" data-act="go" data-n="order" data-id="' + esc(o.id) + '">' + esc(o.id) + '</button> · ' + esc(stLabel(o.status)) + ' · ' + esc(String(o.desc).split('\n')[0].slice(0, 70)) + ' · ' + ago(o.createdAt) + '</span></label>'; }).join('') +
+    '<label class="sm" style="display:flex;gap:8px;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed #e0a800;cursor:pointer"><input type="radio" name="dupPick" value="different" style="width:auto"> <b>' + t('Different fault — create a new order') + '</b></label>' +
+    '<div class="sm muted" style="margin-top:6px">' + t('You must choose one. Same fault: the report is added to that order (no new order). Different fault: a new order is created.') + '</div></div>' : '';
 }
 // Who raised the order: the occupant (his name is the requester), a preventive plan, or the staff.
 function raisedBy(o) {
@@ -656,7 +670,7 @@ function reopenLeft(o) { if (o.status !== 'Closed') return 0; var ms = REOPEN_HO
 function editableO(o) { return o.status !== 'Closed' || reopenLeft(o) > 0; }
 function canPrint() { var r = S.me && (S.me.viewAs || S.me.role); return r !== 'technician' && r !== 'viewer' && !tradeSup(); }      // technicians, viewers and trade supervisors do not print work orders
 function techView() { return S.me && (S.me.viewAs || S.me.role) === 'technician'; }      // a technician (or the owner viewing as one): the work queue is his home page
-var NAV = [['home', 'Home', function () { return !techView(); }], ['inbox', 'Inbox'], ['work', 'Work queue', function () { return (has('view') && has('assign')) || techView(); }], ['cal', 'Appointments', function () { return has('view') || has('work'); }], ['orders', 'Work orders'], ['pm', 'PM', function () { return has('plans'); }], ['assets', 'Assets'], ['locs', 'Locations', function () { return has('view'); }],
+var NAV = [['home', 'Home', function () { return !techView(); }], ['inbox', 'Inbox'], ['work', 'Work queue', function () { return (has('view') && has('assign')) || techView(); }], ['cal', 'Appointments', function () { return has('view') || has('work'); }], ['orders', 'Work orders'], ['kpi', 'KPI report', function () { return has('view') && !techView(); }], ['pm', 'PM', function () { return has('plans'); }], ['assets', 'Assets'], ['locs', 'Locations', function () { return has('view'); }],
   ['parts', 'Store', function () { return has('view'); }], ['residents', 'Occupants', function () { return canOccPhone() && (S.residents || []).length > 0; }], ['users', 'Users', function () { return has('users') || has('usersLimited') || has('usersCreate'); }], ['settings', 'Settings', function () { return has('settings'); }]];
 function render() {
   if (S.me && S.view.n === 'home' && techView()) S.view = { n: 'work' };
@@ -664,6 +678,7 @@ function render() {
   document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
   document.documentElement.lang = S.lang;
   var app = $('#app');
+  if (S.pubVerify) { app.innerHTML = vVerify(); return; }
   if (S.pubBook) { app.innerHTML = vBook(); return; }
   if (S.pubBoard) { app.innerHTML = vBoard(); return; }
   if (S.pub) { app.innerHTML = outboxBar() + vSign(); initSig(); return; }
@@ -954,6 +969,7 @@ V.order = function () {
     if (['owner', 'admin', 'engineer'].indexOf(S.me.role) >= 0) acts.push(b('Change asset', 'order.assetDlg', 'ghost'));
     if (o.token) acts.push(b('Copy signature link', 'order.link', 'ghost'));
     if (has('close')) acts.push(b('Cancel order', 'order.cancelDlg', 'danger'));
+    if (has('close') || (has('assign') && (o.status === 'New' || o.status === 'Assigned'))) acts.push(b('Cancel as duplicate', 'order.dupDlg', 'danger'));
   }
   if (o.status !== 'Cancelled' && (has('close') || (has('spr') && SPR_OK.indexOf(o.status) >= 0))) acts.push(b('Spare parts', 'order.partsDlg', 'ghost'));
   if (o.status === 'Closed' && has('close')) { if (reopenLeft(o)) acts.push(b('Reopen', 'order.reopenDlg', 'ghost')); }
@@ -961,11 +977,15 @@ V.order = function () {
   if (S.me.role === 'owner') acts.push(b('Delete order', 'order.deleteDlg', 'danger'));
   var offTrade = o.trade && (o.techs || []).some(function (id) { var u = S.ix.users[id]; return u && u.trade !== o.trade && (u.altTrades || []).indexOf(o.trade) < 0; });
   function row(k, v) { return v ? '<dt>' + t(k) + '</dt><dd>' + v + '</dd>' : ''; }
+  function olink(id) { return '<button class="link" style="padding:0" data-act="go" data-n="order" data-id="' + esc(id) + '">' + esc(id) + '</button>'; }
+  var dp = o.dup || {}, dupRows = row('Duplicate', dp.of ? '<b class="bad">' + t('Cancelled as duplicate of') + '</b> ' + olink(dp.of) + (dp.note ? ' <span class="muted sm">— ' + esc(dp.note) + '</span>' : '') : '') +
+    row('Duplicates', (dp.kids || []).length ? dp.kids.map(olink).join('، ') : '') + row('Reported again', (dp.again || []).length ? '🔁 ' + dp.again.length + ' ' + t('times') : '') +
+    row('Duplicate check', (dp.diff || []).length ? t('different fault from') + ' ' + dp.diff.map(olink).join('، ') : '');
   var h = back + '<div class="card"><div class="r1"><h2>' + esc(o.id) + '</h2> ' + badge(o.status) + (o.priority !== 'Normal' ? ' <span class="badge ' + (o.priority === 'Emergency' ? 'p-em' : 'p-ur') + '">' + t(o.priority) + '</span>' : '') +
     '<span class="sp"></span>' + (s[0] ? '<span class="sla ' + s[1] + '">' + t(s[0]) + '</span>' : '') + '</div><dl class="facts" style="margin-top:10px">' +
     row('Description', esc(o.desc)) + row('Type', typeName(o.type) + (o.trade ? ' · ' + esc(t(o.trade)) : '') + (has('approve') && o.status !== 'Deleted' && editableO(o) ? ' <button class="link sm" data-act="order.tradeDlg" data-id="' + esc(o.id) + '">' + t('Change trade') + '</button>' : '')) + row('Location', esc(path(o.nodeId))) +
     row(assetList(o).length > 1 ? 'Assets' : 'Asset', assetList(o).map(function (x) { return '<button class="link" style="padding:0" data-act="go" data-n="asset" data-id="' + esc(x.id) + '">' + esc(x.code + ' — ' + x.name) + '</button>'; }).join('<br>')) +
-    row('Appointment', apptHtml(o)) + row('Occupant', o.occ && o.occ.name ? occHtml(o.occ) + ' <span class="muted sm">(' + raisedTxt(o) + ')</span>' + waButtons(o) : '') + row('Requested by', esc(o.requester === 'Occupant' ? t('Occupant') : o.requester)) + row('Technicians', (o.techs || []).length ? esc(o.techs.map(uname).join(', ')) : '—') +
+    row('Appointment', apptHtml(o)) + row('Occupant', o.occ && o.occ.name ? occHtml(o.occ) + ' <span class="muted sm">(' + raisedTxt(o) + ')</span>' + waButtons(o) : '') + row('Requested by', esc(o.requester === 'Occupant' ? t('Occupant') : o.requester)) + dupRows + row('Technicians', (o.techs || []).length ? esc(o.techs.map(uname).join(', ')) : '—') +
     row('Work team', o.team && o.team.length ? esc(teamNames(o).join(', ')) : '') +
     row('Labor time', o.labor && o.labor.h != null ? esc(o.labor.h + ' ' + t('hr') + ' × ' + (o.labor.n || 1) + ' ' + t('technicians') + ' = ' + money(o.labor.h * (o.labor.n || 1)) + ' ' + t('technician-hours')) + (has('approve') && o.status === 'Closed' && editableO(o) ? ' <button class="link sm" data-act="order.laborDlg" data-id="' + esc(o.id) + '">' + t('Correct') + '</button>' : '') : '') +
     row('Created', esc(fd(o.createdAt)) + ' · ' + esc(o.createdBy)) + row('Target', esc(fd(o.dueAt))) + row('Started', o.startedAt ? esc(fd(o.startedAt)) : '') + row('Closed at', o.closedAt ? esc(fd(o.closedAt)) : '') +
@@ -986,9 +1006,9 @@ V.order = function () {
     (o.spr && !o.spr.occ && ackReq(o.nodeId) ? '<p class="muted sm">' + t(o.sign && o.sign.by === 'occupant' ? 'Parts confirmed by the occupant signature at closing.' : 'The occupant signature at closing will cover these parts.') + '</p>' : '') +
     (o.spr && o.spr.occ ? '<p class="sm">' + t('Occupant approval of the parts request') + ': <b>' + esc(o.spr.occ.name) + '</b>' + (o.spr.occ.img ? '<br><img src="' + esc(o.spr.occ.img) + '" alt="" style="max-width:200px;border:1px solid #dfe5e2;border-radius:6px;margin-top:4px">' : '') + '</p>' : '') + '</div>';
   // Notes: anyone who can see the order writes here (not viewers); each note keeps who wrote it and when.
-  var notes = (o.log || []).filter(function (l) { return l.ev === 'Note'; }), canNote = o.status !== 'Deleted' && S.me.role !== 'viewer' && (has('view') || (has('work') && (o.techs || []).indexOf(S.me.id) >= 0));
+  var notes = (o.log || []).filter(function (l) { return l.ev === 'Note' || l.ev === 'Reported again'; }), canNote = o.status !== 'Deleted' && S.me.role !== 'viewer' && (has('view') || (has('work') && (o.techs || []).indexOf(S.me.id) >= 0));
   h += '<div class="card"><h3>' + t('Notes') + '</h3>' + (notes.length ? notes.map(function (l) {
-      return '<div style="padding:7px 0;border-bottom:1px solid #eef2f0"><div style="white-space:pre-wrap">' + esc(l.note) + '</div><div class="muted sm">' + esc(l.by === 'Occupant' ? t('Occupant') : l.by) + ' · ' + esc(fd(l.at)) + '</div></div>'; }).join('')
+      return '<div style="padding:7px 0;border-bottom:1px solid #eef2f0">' + (l.ev === 'Reported again' ? '<div class="sm" style="color:#9a5b00;font-weight:600">🔁 ' + t('Reported again') + '</div>' : '') + '<div style="white-space:pre-wrap">' + esc(l.note) + '</div><div class="muted sm">' + esc(l.by === 'Occupant' ? t('Occupant') : l.by) + ' · ' + esc(fd(l.at)) + '</div></div>'; }).join('')
     : '<p class="muted sm" style="margin:0">' + t('No notes yet.') + '</p>') +
     (canNote ? '<form id="fnote" data-id="' + esc(o.id) + '" style="margin-top:10px"><textarea name="note" rows="2" maxlength="1000" placeholder="' + t('Write a note…') + '" style="width:100%;box-sizing:border-box"></textarea><button class="btn" style="margin-top:6px">' + t('Add note') + '</button></form>' : '') + '</div>';
   h += '<div class="card"><h3>' + t('Timeline') + '</h3>' + (o.log || []).map(function (l) { return '<div class="sm" style="padding:3px 0"><span class="muted">' + esc(fd(l.at)) + '</span> · <b>' + esc(t(l.ev)) + '</b>' + (l.note ? ' — ' + esc(l.note) : '') + ' <span class="muted">(' + esc(l.by === 'Occupant' ? t('Occupant') : l.by) + ')</span></div>'; }).join('') + '</div>';
@@ -1372,8 +1392,33 @@ function jobFormHtml(o) {
     '<span style="display:inline-block;margin-inline-start:28px">Signature ' + ar('(التوقيع)') + ' : ' + (co && o.verify.img ? '<img src="' + esc(o.verify.img) + '" alt="" style="height:56px">' : '') + '</span></td></tr></table></div>';      // the manager's signature sits right next to his name
   return h;
 }
-function printOrder(o, w) {
-  if (o.type !== 'PM') return printDoc(o.id, '<style>' + FORM_CSS + '</style>' + jobFormHtml(o), true, w);
+// ---- What makes a printed copy recognisable: a faint logo, the status across the page while the order is not closed,
+// and a footer with who printed it, when, the copy number and a QR that opens the order's check page.
+var MARK_CSS = '.pwrap{position:relative}.wm{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:5;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+  '.wm img{position:absolute;left:50%;top:50%;width:62%;max-height:55%;object-fit:contain;transform:translate(-50%,-50%);opacity:.07}.wm .wl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-28deg);font:700 40px/1 Arial,sans-serif;color:#000;opacity:.06;white-space:nowrap}' +
+  '.wm .ws{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-32deg);text-align:center;white-space:nowrap;font:800 46px/1.25 Arial,Tahoma,sans-serif;opacity:.16;border:5px solid;padding:10px 26px;border-radius:12px}.wm .ws small{display:block;font-size:24px;font-weight:700}' +
+  '.pfoot{display:flex;gap:10px;align-items:center;border-top:1px solid #000;margin-top:6px;padding-top:5px;font:8.5pt/1.35 Arial,Tahoma,sans-serif;color:#000}.pfoot img{width:22mm;height:22mm;flex:none}.pfoot .sp{flex:1;min-width:0}';
+function withQr(fn) {      // loads the small QR library once (same as the asset labels); prints without the QR if it cannot load
+  if (window.qrcode) return fn();
+  var s = document.createElement('script'), done = false, go = function () { if (!done) { done = true; fn(); } };
+  s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; s.onload = go; s.onerror = go; setTimeout(go, 4000); document.head.appendChild(s);
+}
+function verifyUrl(o, pr) { var u = S.settings.url || ''; return u && pr && pr.v ? u + (u.indexOf('?') < 0 ? '?' : '&') + 'verify=' + encodeURIComponent(o.id) + '&v=' + pr.v : ''; }
+function printMarks(o, pr) {
+  var logo = S.settings.logoRight || S.settings.logoLeft, st = o.status === 'Closed' ? null : o.status === 'Cancelled' || o.status === 'Deleted' ? ['ملغي', 'CANCELLED', '#b3261e'] : ['غير مكتمل – للعمل فقط', 'NOT CLOSED – FOR WORK ONLY', '#9a5b00'];
+  var wm = '<div class="wm">' + (st ? '<div class="ws" style="color:' + st[2] + ';border-color:' + st[2] + '"><span dir="rtl">' + st[0] + '</span><small>' + st[1] + '</small></div>' :      // not closed: the status stamp alone
+    logo ? '<img src="' + esc(logo) + '" alt="">' : '<div class="wl">' + esc(S.settings.company || 'H.A CMMS') + '</div>') + '</div>';      // closed: a faint logo (or the company name)
+  var url = verifyUrl(o, pr), qr = '';
+  if (url && window.qrcode) { try { var q = qrcode(0, 'M'); q.addData(url); q.make(); qr = '<img src="' + q.createDataURL(4, 0) + '" alt="">'; } catch (e) { qr = ''; } }
+  var d = new Date(), at = fd(d.toISOString());
+  var by = esc((pr && pr.by) || (S.me && S.me.name) || ''), n = pr ? pr.n : '';
+  var foot = '<div class="pfoot" dir="ltr">' + qr + '<div class="sp"><b>' + esc(o.id) + '</b>' + (n ? ' · Copy <b>#' + n + '</b>' : '') + ' · Printed by <b>' + by + '</b> · ' + esc(at) + ' · Status at printing: <b>' + esc(o.status) + '</b>' + (qr ? '<br>Scan the QR to check this order in the system.' : '') + '</div>' +
+    '<div class="sp" dir="rtl" style="text-align:right">' + (n ? 'نسخة رقم <b>' + n + '</b> · ' : '') + 'طُبع بواسطة <b>' + by + '</b> · الحالة وقت الطباعة: <b>' + esc(AR[o.status] || o.status) + '</b>' + (qr ? '<br>امسح الرمز للتحقق من الطلب في النظام.' : '') + '</div></div>';
+  return { wm: wm, foot: foot };
+}
+function printOrder(o, w, pr) {
+  var mk = printMarks(o, pr);
+  if (o.type !== 'PM') return printDoc(o.id, '<style>' + FORM_CSS + MARK_CSS + '.jf{position:relative}</style>' + jobFormHtml(o).replace(/<\/div>$/, mk.foot + mk.wm + '</div>'), true, w);
   var a = o.assetId && S.ix.assets[o.assetId];
   function r(k, v) { return '<tr><th>' + t(k) + '</th><td class="pre">' + esc(v || '') + '</td></tr>'; }
   var b = '<div class="hd"><div><h1>' + esc(S.settings.company) + '</h1><div>' + esc(S.settings.client || '') + '</div></div><div><h1>' + t('WORK ORDER') + ' ' + esc(o.id) + '</h1><div>' + typeName(o.type) + ' · ' + esc(t(o.priority)) + ' · ' + esc(t(o.status)) + '</div></div></div><table>' +
@@ -1384,7 +1429,7 @@ function printOrder(o, w) {
   }).join('') + '</table>';
   if ((o.parts || []).length) b += '<h3>' + t('Parts') + '</h3><table>' + o.parts.map(function (l) { return '<tr><td>' + esc(l.name) + '</td><td>' + esc(l.qty) + '</td><td>' + t(l.issued ? 'Issued' : l.inStock ? 'Taken from stock' : 'Pending') + '</td></tr>'; }).join('') + '</table>';
   b += '<table class="sig"><tr><td><b>' + t('Technician signature') + '</b><br>' + esc(teamNames(o).join(', ')) + '</td><td><b>' + t('Occupant signature') + '</b><br>' + (o.sign && o.sign.img ? '<img src="' + esc(o.sign.img) + '" style="height:55px"><br>' : '') + esc(o.sign ? o.sign.name : '') + '</td></tr></table>';
-  printDoc(o.id, b, false, w);
+  printDoc(o.id, '<style>' + MARK_CSS + '</style><div class="pwrap">' + b + mk.foot + mk.wm + '</div>', false, w);
 }
 function printLabel(a) {
   var url = S.settings.url ? S.settings.url + (S.settings.url.indexOf('?') < 0 ? '?' : '&') + 'a=' + encodeURIComponent(a.id) : '';
@@ -1398,8 +1443,94 @@ function printLabel(a) {
   s.onload = function () { out(make()); }; s.onerror = function () { out(''); }; document.head.appendChild(s);
 }
 
+/* ---------- monthly KPI report: worked out on the server; printed with the same marks as the work orders ---------- */
+var MON_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'], MON_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function curYm() { return todayR().slice(0, 7); }
+function monthName(ym, both) { var m = Number(String(ym).slice(5, 7)) - 1, y = String(ym).slice(0, 4); if (!(m >= 0 && m < 12)) return ym; return both ? MON_EN[m] + ' ' + y + ' · ' + MON_AR[m] + ' ' + y : (S.lang === 'ar' ? MON_AR : MON_EN)[m] + ' ' + y; }
+function pctTxt(v) { return v == null ? '—' : v + '%'; }
+function numTxt(v) { return v == null ? '—' : money(v); }
+function kpiArgs() { return { month: S.f.kym || curYm(), trade: S.f.ktr || '' }; }
+function kpiLoad() {
+  var a = kpiArgs(), k = a.month + '|' + a.trade; if (S.kpiBusy === k) return; S.kpiBusy = k;
+  call('report.kpi', a, true).then(function (d) { S.kpiBusy = ''; S.kpi = { k: k, d: d }; render(); })
+    .catch(function (e) { S.kpiBusy = ''; S.kpi = { k: k, err: (e && e.error) || 'Connection problem. Try again.' }; render(); });
+}
+V.kpi = function () {
+  var a = kpiArgs(), k = a.month + '|' + a.trade, K = S.kpi && S.kpi.k === k ? S.kpi : null;
+  if (!K && S.kpiBusy !== k) setTimeout(kpiLoad, 0);
+  var trs = tradeSup() ? myTrades() : BOOT.trades;
+  var h = '<div class="head"><h2>' + t('Monthly KPI report') + '</h2><span class="sp"></span>' + (K && K.d && canPrint() ? '<button class="btn" data-act="kpi.print">🖨 ' + t('Print') + '</button>' : '') + '</div>' +
+    '<div class="ofbar"><label class="of"><span>' + t('Month') + '</span><input type="month" data-f="kym" value="' + esc(a.month) + '" max="' + curYm() + '"></label>' +
+    '<label class="of"><span>' + t('Trade') + '</span><select data-f="ktr"><option value="">' + t(tradeSup() ? 'My trades' : 'All trades') + '</option>' + trs.map(function (x) { return '<option value="' + esc(x) + '"' + (a.trade === x ? ' selected' : '') + '>' + esc(t(x)) + '</option>'; }).join('') + '</select></label>' +
+    '<button class="btn sm ghost" data-act="kpi.reload" style="align-self:end">⟳ ' + t('Refresh') + '</button></div>';
+  if (!K) return h + '<p class="muted">' + t('Loading…') + '</p>';
+  if (K.err) return h + '<p class="bad">' + esc(t(K.err)) + '</p>';
+  return h + kpiBody(K.d, false);
+};
+// The report body, on screen (pr false) or for printing (pr true: labels in both languages).
+function kpiBody(d, pr) {
+  function L(en) { var ar = AR[en]; return !pr ? esc(t(en)) : ar ? (S.lang === 'ar' ? esc(ar) + ' <span class="o">' + esc(en) + '</span>' : esc(en) + ' <span class="o">' + esc(ar) + '</span>') : esc(en); }
+  function tbl(head, rows) {
+    return '<table class="' + (pr ? 'kt' : 't') + '">' + (head ? '<tr>' + head.map(function (x, i) { return '<th' + (i ? ' class="num"' : '') + '>' + x + '</th>'; }).join('') + '</tr>' : '') +
+      rows.map(function (r) { var tot = r.tot; return '<tr' + (tot ? ' class="tot"' : '') + '>' + r.map(function (x, i) { return '<td' + (i ? ' class="num"' : '') + '>' + x + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
+  }
+  function sec(title, body) { return pr ? '<h3>' + L(title) + '</h3>' + body : '<div class="card scroll"><h3>' + esc(t(title)) + '</h3>' + body + '</div>'; }
+  function kv(list) { return tbl(null, list.map(function (x) { return [L(x[0]), esc(x[1])]; })); }
+  function of(a, b, p) { return a + ' / ' + b + (p !== undefined ? ' · ' + pctTxt(p) : ''); }
+  function tot(r) { r.tot = 1; return r; }
+  var v = d.vol, s = d.sla, sar = ' ' + t('SAR');
+  var heads = [['Orders received', v.rec], ['Work finished', v.done], ['On-time (SLA)', pctTxt(s.all.pct)], ['Avg response (h)', numTxt(s.all.resp)], ['Backlog at month end', v.backlog], ['Overdue at month end', v.overdue], ['PM compliance', pctTxt(d.pm.pct)], ['Rework rate', pctTxt(d.rework.pct)]];
+  var h = (d.partial ? '<div class="note sm">⏳ ' + t('The month has not ended: the figures are preliminary.') + '</div>' : '') +
+    (pr ? '<table class="kh">' + [heads.slice(0, 4), heads.slice(4)].map(function (r) { return '<tr>' + r.map(function (x) { return '<td><b>' + esc(x[1]) + '</b><div>' + L(x[0]) + '</div></td>'; }).join('') + '</tr>'; }).join('') + '</table>'
+      : '<div class="tiles">' + heads.map(function (x, i) { return '<div class="tile' + (i === 5 && x[1] > 0 ? ' alert' : '') + '"><b>' + esc(x[1]) + '</b><span class="muted sm">' + esc(t(x[0])) + '</span></div>'; }).join('') + '</div>');
+  h += sec('Volume', kv([['Corrective', v.byType.CM || 0], ['Preventive', v.byType.PM || 0], ['Routine', v.byType.RM || 0], ['Emergency', v.byPrio.Emergency || 0], ['Urgent', v.byPrio.Urgent || 0], ['Normal', v.byPrio.Normal || 0],
+    ['Closed in the month', v.closed], ['Cancelled', v.canc], ['Cancelled as duplicates', v.dupC], ['Repeat reports added to open orders', v.again]]));
+  h += sec('Target time by priority', tbl([L('Priority'), L('Target (h)'), L('Finished'), L('On time'), '%', L('Avg response (h)'), L('Avg resolution (h)')],
+    ['Emergency', 'Urgent', 'Normal'].map(function (p) { var x = s[p]; return [L(p), esc(x.target), x.n, x.met, pctTxt(x.pct), numTxt(x.resp), numTxt(x.res)]; })
+      .concat([tot([L('Total'), '', s.all.n, s.all.met, pctTxt(s.all.pct), numTxt(s.all.resp), numTxt(s.all.res)])])));
+  h += sec('Quality', kv([['Rework (repeat fault within 30 days)', of(d.rework.rw, d.rework.n, d.rework.pct)], ['Closed with occupant signature', of(d.sign.occ, d.sign.n - d.sign.rule, d.sign.pct)], ['No signature needed (location rule)', d.sign.rule], ['Closed without occupant signature', d.sign.none],
+    ['Returned to technician', d.ret], ['Reopened', d.reop], ['Appointments in the month', d.appt.n], ['Appointments kept', of(d.appt.kept, d.appt.n, d.appt.pct)], ['Missed appointments', d.appt.missed]]));
+  h += sec('Preventive maintenance', kv([['PM orders due', d.pm.n], ['PM done', of(d.pm.done, d.pm.n, d.pm.pct)], ['PM done on time', of(d.pm.on, d.pm.n, d.pm.onPct)]]));
+  h += sec('Spare parts and cost', kv([['Spare parts requests (SPR)', d.spr.n], ['Avg time until the parts are on site (days)', numTxt(d.spr.days)], ['Technician-hours', money(d.cost.manH)], ['Labor cost', money(d.cost.labor) + sar], ['Parts cost', money(d.cost.parts) + sar], ['Total maintenance cost', money(d.cost.total) + sar]]) +
+    (d.cost.rate ? '' : '<p class="muted sm">' + t('Set the labor cost per hour in Settings.') + '</p>'));
+  if (d.byTrade.length) h += sec('By trade', tbl([L('Trade'), L('Received'), L('Finished'), L('On time') + ' %', L('Avg resolution (h)'), L('Backlog')],
+    d.byTrade.map(function (x) { return [L(x.trade || 'No trade'), x.rec, x.done, pctTxt(x.pct), numTxt(x.res), x.backlog]; })));
+  if (d.techs.length) h += sec('Technicians performance', tbl([L('Technician'), L('Orders finished'), L('On time') + ' %', L('Labor hours')], d.techs.map(function (x) { return [esc(x.name), x.n, pctTxt(x.pct), money(x.h)]; })));
+  if (d.top.length) h += sec('Assets with the most faults', tbl([L('Asset'), L('Location'), L('Corrective orders')], d.top.map(function (x) { return [esc(x.code + (x.name ? ' — ' + x.name : '')), esc(x.path), x.n]; })));
+  h += (pr ? '<h3>' + L('How the figures are worked out') + '</h3>' : '<h3 style="margin-top:14px">' + t('How the figures are worked out') + '</h3>') + '<ul class="kdef">' + ['On time: the work was finished (occupant signature, or closing) by the target time of the order.', 'Response: from creating the order to starting the work. Resolution: from creating the order to finishing the work.',
+    'Backlog: orders created before the end of the month whose work was not finished by then.', 'Preventive: orders due in the month (cancelled ones are not counted).', 'Rework: a corrective order on the same asset (or the same location without an asset) within 30 days of an earlier one.', 'Cost: the orders closed in the month.'].map(function (x) { return '<li>' + esc(t(x)) + '</li>'; }).join('') + '</ul>';
+  return h;
+}
+function qrImg(url) { if (!url || !window.qrcode) return ''; try { var q = qrcode(0, 'M'); q.addData(url); q.make(); return '<img src="' + q.createDataURL(4, 0) + '" alt="">'; } catch (e) { return ''; } }
+// Same marks as a printed work order: watermark (or "preliminary" stamp while the month is running) and a footer with the copy number and a check QR.
+function reportMarks(d, pr) {
+  var logo = S.settings.logoRight || S.settings.logoLeft, u = S.settings.url || '';
+  var wm = '<div class="wm">' + (d.partial ? '<div class="ws" style="color:#9a5b00;border-color:#9a5b00"><span dir="rtl">تقرير مبدئي – الشهر لم ينتهِ</span><small>PRELIMINARY – MONTH NOT ENDED</small></div>'
+    : logo ? '<img src="' + esc(logo) + '" alt="">' : '<div class="wl">' + esc(S.settings.company || 'H.A CMMS') + '</div>') + '</div>';
+  var qr = qrImg(u && pr.v ? u + (u.indexOf('?') < 0 ? '?' : '&') + 'verify=' + encodeURIComponent(pr.id) + '&v=' + pr.v : ''), by = esc(pr.by || ''), at = esc(fd(pr.at || new Date().toISOString()));
+  var foot = '<div class="pfoot" dir="ltr">' + qr + '<div class="sp"><b>' + esc(pr.id) + '</b> · Copy <b>#' + esc(pr.n) + '</b> · Printed by <b>' + by + '</b> · ' + at + (d.partial ? ' · <b>Preliminary</b>' : '') + (qr ? '<br>Scan the QR to check this report in the system.' : '') + '</div>' +
+    '<div class="sp" dir="rtl" style="text-align:right">نسخة رقم <b>' + esc(pr.n) + '</b> · طُبع بواسطة <b>' + by + '</b>' + (d.partial ? ' · <b>مبدئي</b>' : '') + (qr ? '<br>امسح الرمز للتحقق من التقرير في النظام.' : '') + '</div></div>';
+  return { wm: wm, foot: foot };
+}
+var RPT_CSS = '@page{size:A4;margin:10mm}body{margin:0!important}.rp,.rp *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.rp{font:9.5pt/1.35 Arial,Tahoma,sans-serif;color:#000}' +
+  '.rp table{width:100%;border-collapse:collapse;margin:4px 0 8px;page-break-inside:avoid}.rp td,.rp th{border:1px solid #555;padding:3px 6px;text-align:start;vertical-align:top;width:auto}.rp th{background:#DEEBF7;font-weight:700}.rp .num{text-align:center;white-space:nowrap}.rp tr.tot td{font-weight:700;background:#f2f2f2}' +
+  '.rp h3{font-size:10.5pt;margin:10px 0 3px;background:#FFF2CC;border:1.4px solid #000;padding:2px 8px;page-break-after:avoid}.rp .o{font-size:8pt;color:#444;font-weight:400}.rp .hdr td{text-align:center;vertical-align:middle;border:1.6px solid #000}.rp .hdr img{max-height:52px;max-width:110px}' +
+  '.rp .kh td{text-align:center;width:25%;padding:5px}.rp .kh b{display:block;font-size:15pt}.rp .kh div{font-size:8.5pt}.rp .kdef{font-size:8pt;color:#333;margin:2px 0}.rp .note{border:1px solid #9a5b00;padding:4px 8px;margin:6px 0}.rp .wm{position:fixed}';
+function printReport(d, w, pr) {
+  var st = S.settings, logo = function (src, alt) { return src ? '<img src="' + esc(src) + '" alt="">' : '<b>' + esc(alt || '') + '</b>'; }, mk = reportMarks(d, pr);
+  var hdr = '<table class="hdr"><tr><td style="width:18%">' + logo(st.logoLeft, '') + '</td><td><div style="font-size:14pt;font-weight:700">Monthly KPI Report · تقرير مؤشرات الأداء الشهري</div><div>' + esc(st.company || '') + (st.client ? ' · ' + esc(st.client) : '') + '</div></td><td style="width:18%">' + logo(st.logoRight, st.company) + '</td></tr></table>';
+  var info = '<table><tr><th>Report No. · رقم التقرير</th><th>Month · الشهر</th><th>Period · الفترة</th><th>Trade · التخصص</th><th>Generated · الإعداد</th></tr><tr><td dir="ltr">' + esc(pr.id) + '</td><td>' + esc(monthName(d.ym, true)) + '</td><td dir="ltr">' + esc(d.from + ' → ' + d.to) + '</td><td>' + esc(d.trade ? d.trade + ' · ' + (AR[d.trade] || '') : 'All trades · كل التخصصات') + '</td><td dir="ltr">' + esc(fd(d.generated)) + '</td></tr></table>';
+  printDoc(pr.id, '<style>' + MARK_CSS + RPT_CSS + '</style><div class="pwrap rp">' + hdr + info + kpiBody(d, true) + mk.foot + mk.wm + '</div>', false, w);
+}
+
 /* ---------- actions ---------- */
 var A = {
+  'kpi.reload': function () { S.kpi = null; kpiLoad(); render(); },
+  'kpi.print': function () {
+    if (!canPrint()) return;
+    var w = printWin(), a = kpiArgs();
+    call('report.print', a).then(function (r) { S.kpi = { k: a.month + '|' + a.trade, d: r.kpi }; render(); withQr(function () { printReport(r.kpi, w, r.print); }); }).catch(function () { if (w) try { w.close(); } catch (e) {} });
+  },
   'go': function (d) { if (S.modal) closeModal(); if (d.st) S.f.st = d.st; S.f.q = ''; go(d.n, d.id); },
   'filter': function (d) { S.f.st = d.st; S.f.limit = 100; render(); },
   'arch.search': function () {
@@ -1473,6 +1604,8 @@ var A = {
     }).catch(function () {});
   },
   'board.pick': function () { S.boardPick = 1; render(); },
+  'inst.go': function () { var e = S.bip; if (!e) return; S.bip = null; e.prompt(); (e.userChoice || Promise.resolve({})).then(function (c) { if (c && c.outcome === 'accepted') S.installed = 1; render(); }); },
+  'inst.copy': function () { var u = location.href; try { if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { toast(t('Copied'), 0, 1); }, function () { prompt('', u); }); else prompt('', u); } catch (e) { prompt('', u); } },
   'board.exit': function () { ls('cmms_board_' + BOOT.board, null); S.boardData = null; render(); },
   'boards': function () { if (S.modal) closeModal(); boardsDlg(); },
   'board.qr': function (d) { var b = (S.boards || []).filter(function (x) { return x.trade === d.tr; })[0]; if (b) printBoard(b); },
@@ -1530,8 +1663,30 @@ var A = {
     modal(t('New work order'), '<div class="grid2">' + sel('Type', 'type', 'CM', [['CM', t('Corrective')], ['RM', t('Routine')]]) + sel('Priority', 'priority', 'Normal', ['Normal', 'Urgent', 'Emergency']) + '</div>' +
       sel('Trade', 'trade', a ? a.cat : '', tradeOpts('', 1)) + nodePick('Location', 'nodeId', nodeId, { req: 1, dep: 1 }) + '<p class="sm" data-occ="1" style="margin:-4px 0 10px">' + occLine(nodeId) + '</p><div data-dup="1"></div>' + assetPick(nodeId, a ? [a.id] : [], a ? a.cat : '') +
       fld('Description', 'desc', '', { type: 'area', req: 1 }) + fld('Requested by', 'requester', (occOfNode(nodeId) || {}).name || '', { attr: occOfNode(nodeId) ? 'data-auto="1"' : '' }) + (has('assign') ? techChecks('', []) : ''), {
-      wide: 1, onOk: function (v) { if (needNode(v)) run('order.create', v, function (r) { closeModal(); go('order', r.orders[0].id); }); }
+      wide: 1, onOk: function (v) {
+        if (!needNode(v)) return;
+        var dl = dupOrders(v.nodeId, v.trade), box = $('#dlg [data-dup]'), pick = v.dupPick || '';
+        if (dl.length && !pick) { toast(t('Choose: same fault or different fault'), 1); if (box && box.scrollIntoView) box.scrollIntoView({ block: 'center' }); return; }
+        delete v.dupPick;
+        if (pick && pick !== 'different') return run('order.again', { id: pick, desc: v.desc, requester: v.requester }, function () { closeModal(); go('order', pick); toast(t('Added to the open order') + ': ' + pick, 0, 1); });      // same fault: no new order
+        v.dup = pick === 'different' ? 'different' : '';
+        call('order.create', v).then(function (r) { merge(r); closeModal(); go('order', r.orders[0].id); toast(t('Saved'), 0, 1); })
+          .catch(function (e) { if (e && /Possible duplicate/.test(e.error || '')) refresh().then(function () { var f = $('#dlg'); if (f) dupWarn(f); }); });      // the server found an open order this page did not have yet
+      }
     });
+  },
+  'order.dupDlg': function (d) {
+    var o = S.ix.orders[d.id]; if (!o) return;
+    var cand = dupOrders(o.nodeId, o.trade).filter(function (x) { return x.id !== o.id; }).slice(0, 10);
+    modal(t('Cancel as duplicate') + ' — ' + o.id, '<p class="muted sm">' + t('This order is cancelled and linked to the original order. The original order keeps a record of it.') + '</p><div class="f"><span>' + t('Original order (the one that stays open)') + '</span></div><div class="checks">' +
+      cand.map(function (x) { return '<label><input type="radio" name="of" value="' + esc(x.id) + '"> <span><b>' + esc(x.id) + '</b> · ' + esc(stLabel(x.status)) + ' · ' + esc(String(x.desc).split('\n')[0].slice(0, 60)) + ' · ' + ago(x.createdAt) + '</span></label>'; }).join('') +
+      '<label><input type="radio" name="of" value="other"' + (cand.length ? '' : ' checked') + '> ' + t('Another order number') + ': <input name="ofx" dir="ltr" placeholder="CM-2026-0001" style="width:170px;padding:5px 8px;border:1px solid #cfd8d4;border-radius:6px"></label></div>' + fld('Reason (optional)', 'reason', ''), {
+      ok: 'Cancel as duplicate', onOk: function (v) {
+        var of = !v.of || v.of === 'other' ? String(v.ofx || '').trim().toUpperCase() : v.of;
+        if (!of) return toast(t('Choose the original order'), 1);
+        if (of === o.id) return toast(t('Choose another work order'), 1);
+        run('order.dupCancel', { id: o.id, of: of, reason: v.reason }, closeModal);
+      } });
   },
   'outbox.send': function () { flushOutbox(); },
   'order.start': function (d) { run('order.start', { id: d.id }, null, function (o, at) { var resumed = !!o.startedAt; o.status = 'In Progress'; if (!resumed) o.startedAt = at; o.log.push({ ev: resumed ? 'Work resumed' : 'Work started', by: S.me.name, at: at }); }); },
@@ -1743,7 +1898,7 @@ var A = {
   'order.print': function (d) {
     if (!canPrint()) return;
     var w = printWin();   // opened right on the click so the browser does not block it
-    call('order.get', { id: d.id }).then(function (r) { merge(r); render(); printOrder(S.ix.orders[d.id], w); }).catch(function () { if (w) try { w.close(); } catch (e) {} });
+    call('order.printed', { id: d.id }).then(function (r) { var pr = r.print; delete r.print; merge(r); render(); withQr(function () { printOrder(S.ix.orders[d.id], w, pr); }); }).catch(function () { if (w) try { w.close(); } catch (e) {} });
   },
   'ci.set': function (d) { var o = S.ix.orders[S.view.id], dr = draftOf(o), i = Number(d.i); dr[i].v = dr[i].v === d.v ? '' : d.v; if (dr[i].v !== 'Fail' && dr[i].v !== 'No') dr[i].note = ''; render(); },
   'order.saveCl': function (d) { run('order.checklist', { id: d.id, items: draftOf(S.ix.orders[d.id]) }, function () { delete S.draft[d.id]; toast(t('Saved'), 0, 1); }); },
@@ -2009,7 +2164,32 @@ function boardLoad(pin, quiet) {
 }
 // The technician chosen on the trade board is ticked in the team on the signature page (he can untick it).
 function meIn(list, worker) { var l = (list || []).slice(), me = BOOT.me || ''; if (me && /^W\d/.test(me) === worker && l.indexOf(me) < 0) l.push(me); return l; }
+/* ---- the trade board must be used from the app installed on the phone (GitHub copy, phones only) ---- */
+function isStandalone() { try { if (window.matchMedia && ['standalone', 'fullscreen', 'minimal-ui'].some(function (m) { return matchMedia('(display-mode: ' + m + ')').matches; })) return true; } catch (e) {} return navigator.standalone === true; }
+function phoneOs() { var u = navigator.userAgent || ''; if (/iPhone|iPad|iPod/i.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios'; return /Android/i.test(u) ? 'android' : ''; }
+function needInstall() { return STATIC && !!phoneOs() && !isStandalone(); }
+if (window.addEventListener) {
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); S.bip = e; if (S.instGate) render(); });      // Android: our own "Install" button
+  window.addEventListener('appinstalled', function () { S.installed = 1; S.bip = null; if (S.instGate) render(); });
+}
+var SHARE_SVG = '<svg class="ishare" viewBox="0 0 24 24" fill="none" stroke="#0a66d8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+function vInstall() {
+  var os = phoneOs(), u = navigator.userAgent || '', inApp = /FBAN|FBAV|Instagram|Line\/|Snapchat|WhatsApp|GSA\/|MicroMessenger|TikTok/i.test(u), other = /CriOS|FxiOS|EdgiOS|OPiOS/i.test(u), steps = [];
+  var h = '<div style="max-width:560px;margin:0 auto;padding:14px"><button type="button" class="link" data-act="lang" style="float:inline-end">' + (S.lang === 'ar' ? 'English' : 'عربي') + '</button>' +
+    '<div class="card" style="margin-top:34px"><div style="text-align:center"><img src="icon-192.png" alt="" style="width:72px;height:72px;border-radius:16px" onerror="this.style.display=\'none\'"><h2 style="margin:8px 0 4px">📲 ' + t('Install the app first') + '</h2><p class="muted" style="margin:0">' + t('The technicians board works only from the app on your phone. Install it once (it takes a few seconds), then open it from the home screen.') + '</p></div>';
+  if (S.installed) return h + '<div class="note" style="border-color:#1d6b45;background:#dcf2e5;font-size:16px;margin-top:14px">✅ ' + t('Installed. Close this page and open the app from your home screen.') + '</div></div></div>';
+  if (os === 'ios' && inApp) steps = [t('This page is open inside another app. Open it in Safari first:') + ' ' + t('tap ⋯ (or the compass icon) and choose "Open in Safari". Or copy the link and paste it in Safari.')];
+  else if (os === 'ios') steps = [t('Tap the Share button') + ' ' + SHARE_SVG + ' ' + t(other ? 'in the address bar.' : 'at the bottom of Safari (on iPad: at the top).'), t('Scroll down and tap "Add to Home Screen".'), t('Tap "Add" at the top.'), t('Open the app from your home screen and enter the PIN from your supervisor.')];
+  else steps = [t('Tap the menu ⋮ at the top of Chrome.'), t('Tap "Install app" or "Add to Home screen".'), t('Tap "Install".'), t('Open the app from your home screen and enter the PIN from your supervisor.')];
+  if (os === 'android' && S.bip) h += '<div style="text-align:center;margin:16px 0 6px"><button type="button" class="btn" style="font-size:17px;padding:12px 26px" data-act="inst.go">⬇ ' + t('Install the app') + '</button></div>';
+  h += '<div class="sec" style="margin-top:14px">' + t('Steps') + '</div><ol class="isteps">' + steps.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' +
+    (os === 'android' ? '<p class="muted sm">' + t('Samsung Internet: menu ≡ › "Add page to" › "Home screen".') + '</p>' : '') +
+    '<div class="acts" style="margin-top:4px"><button type="button" class="btn ghost sm" data-act="inst.copy">🔗 ' + t('Copy link') + '</button></div>' +
+    '<p class="muted sm" style="margin-top:12px">' + t('Already installed? Open it from your home screen. If your supervisor changed the board code, delete the old icon and install again from the new QR.') + '</p><p class="muted sm" style="margin:0">' + t('Problem installing? Ask your supervisor.') + '</p>';
+  return h + '</div></div>';
+}
 function vBoard() {
+  if (S.instGate) return vInstall();
   var d = S.boardData, h = '<div style="max-width:720px;margin:0 auto;padding:14px">', lang = '<button type="button" class="link" data-act="lang" style="float:inline-end">' + (S.lang === 'ar' ? 'English' : 'عربي') + '</button>';
   if (!d) return h + lang + '<form id="fboard" class="card" style="margin-top:30px;text-align:center"><h2>' + t('Technicians board') + '</h2><p class="muted">' + t('Enter the 4-digit code from your supervisor') + '</p>' +
     '<input name="pin" inputmode="numeric" maxlength="4" autocomplete="off" style="font-size:28px;letter-spacing:10px;text-align:center;width:180px;padding:8px" required>' + (S.boardErr ? '<p class="bad">' + t(S.boardErr) + '</p>' : '') +
@@ -2053,13 +2233,36 @@ function boardsDlg() {
 }
 function printBoard(b) {
   function out(qr) { printDoc(t('Technicians board'), '<div style="text-align:center;padding:30px;font-family:sans-serif" dir="rtl"><div style="font-size:30px;font-weight:700">لوحة أعمال ' + esc(AR[b.trade] || b.trade) + '</div><div style="font-size:18px;margin:6px 0 20px">' + esc(S.settings.company || '') + ' · ' + esc(b.trade) + ' board</div>' +
-    (qr || '<p>' + esc(b.url) + '</p>') + '<div style="font-size:20px;margin-top:20px">صوّر الكود بالجوال، واكتب الرمز اللي يعطيك إياه المشرف</div><div style="font-size:15px;margin-top:6px;color:#555">Scan with your phone and enter the code from your supervisor</div></div>', false); }
+    (qr || '<p>' + esc(b.url) + '</p>') + '<div style="font-size:20px;margin-top:20px">صوّر الكود بالجوال، ثبّت التطبيق (الخطوات تطلع لك)، واكتب الرمز اللي يعطيك إياه المشرف</div><div style="font-size:15px;margin-top:6px;color:#555">Scan with your phone, install the app (the steps are shown), and enter the code from your supervisor</div></div>', false); }
   if (!b.url) return toast(t('Public link is not configured'), 1);
   function make() { try { var q = qrcode(0, 'M'); q.addData(b.url); q.make(); return q.createImgTag(10, 12); } catch (e) { return ''; } }
   if (window.qrcode) return out(make());
   var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; sc.onload = function () { out(make()); }; sc.onerror = function () { out(''); }; document.head.appendChild(sc);
 }
 // Public page for the occupant: book or change the visit time (no sign-in; the link carries a booking key, not the signature key).
+// Public check page opened from the QR on a printed work order
+function vVerify() {
+  var d = S.verData, h = '<div style="max-width:560px;margin:24px auto;padding:0 12px">';
+  if (S.verErr) return h + '<div class="card" style="text-align:center;padding:24px"><h2 class="bad" style="margin:0 0 8px">❌ ' + t('Not found in the system') + '</h2><p class="muted" style="margin:0">' + t('This paper may not be a copy printed from the system. Check it with the maintenance office.') + '</p></div></div>';
+  if (!d) return h + '<p class="muted">' + t('Loading…') + '</p></div>';
+  if (d.kind === 'report') {      // a printed KPI report: the figures recorded when it was printed
+    var s = d.s || {}, rr = function (k, v) { return '<tr><th style="text-align:start;padding:6px 10px 6px 0;color:#66736d;font-weight:500;width:50%">' + t(k) + '</th><td style="padding:6px 0">' + v + '</td></tr>'; }, dd = function (x) { return '<bdi dir="ltr" style="white-space:nowrap">' + esc(fd(x)) + '</bdi>'; };
+    return h + '<div class="card" style="padding:18px"><div class="muted sm">' + esc(d.company || '') + '</div><h2 style="margin:4px 0 2px">✅ ' + t('KPI report from the system') + '</h2><p class="muted sm" style="margin:0 0 12px">' + t('These are the figures recorded when the report was printed. Compare them with the paper.') + '</p>' +
+      '<div style="font-size:20px;font-weight:700;margin-bottom:8px" dir="ltr">' + esc(d.id) + '</div><table style="width:100%;border-collapse:collapse">' + rr('Month', esc(monthName(d.ym))) + rr('Trade', esc(d.trade ? t(d.trade) : t('All trades'))) +
+      (d.partial ? rr('Status', '<b class="warn">' + t('Preliminary — the month had not ended') + '</b>') : '') + rr('Orders received', esc(s.rec)) + rr('Work finished', esc(s.done)) + rr('On-time (SLA)', esc(pctTxt(s.sla))) + rr('Backlog at month end', esc(s.backlog)) + rr('Overdue at month end', esc(s.overdue)) + rr('PM compliance', esc(pctTxt(s.pm))) + rr('Rework rate', esc(pctTxt(s.rework))) +
+      rr('Printed copies', esc(String(d.prints || 0)) + (d.lastPrint ? ' · ' + t('last') + ': ' + dd(d.lastPrint.at) + ' · ' + esc(d.lastPrint.by) : '')) + '</table><p class="muted sm" style="margin:12px 0 0">' + t('Checked at') + ' ' + dd(d.now) + '</p></div></div>';
+  }
+  var col = d.status === 'Closed' ? 'ok' : d.status === 'Cancelled' || d.status === 'Deleted' ? 'bad' : 'warn';
+  var sg = d.signed ? (d.signed.by === 'occupant' ? t('Signed by the occupant') : d.signed.by === 'rule' ? t('Not required for this location') : t('Signed by staff')) + (d.signed.at ? ' · ' + dt(d.signed.at) : '') : t('Not yet');
+  function dt(x) { return '<bdi dir="ltr" style="white-space:nowrap">' + esc(fd(x)) + '</bdi>'; }
+  function r(k, v) { return v ? '<tr><th style="text-align:start;padding:6px 10px 6px 0;color:#66736d;font-weight:500;width:40%">' + t(k) + '</th><td style="padding:6px 0">' + v + '</td></tr>' : ''; }
+  return h + '<div class="card" style="padding:18px"><div class="muted sm">' + esc(d.company || '') + '</div><h2 style="margin:4px 0 2px">✅ ' + t('Work order from the system') + '</h2><p class="muted sm" style="margin:0 0 12px">' + t('This page shows the order as it is in the system now. Compare it with the paper.') + '</p>' +
+    '<div style="font-size:22px;font-weight:700;margin-bottom:6px" dir="ltr">' + esc(d.id) + '</div><div class="' + col + '" style="font-size:20px;font-weight:700;margin-bottom:10px">' + esc(t(d.status)) + '</div><table style="width:100%;border-collapse:collapse">' +
+    r('Type', esc(typeName(d.type))) + r('Trade', esc(t(d.trade || ''))) + r('Priority', esc(t(d.priority || ''))) + r('Location', esc(d.path)) + r('Technicians', esc((d.team || []).join(', '))) +
+    r('Created', dt(d.created)) + r('Started', d.started ? dt(d.started) : '') + r('Occupant signature', sg) + r('Closed at', d.closed ? dt(d.closed) : '') + r('Closed by', esc(d.closedBy)) +
+    r('Printed copies', d.prints ? esc(String(d.prints)) + (d.lastPrint ? ' · ' + t('last') + ': ' + dt(d.lastPrint.at) + ' · ' + esc(d.lastPrint.by) : '') : '') + '</table>' +
+    '<p class="muted sm" style="margin:12px 0 0">' + t('Checked at') + ' ' + dt(d.now) + '</p></div></div>';
+}
 function vBook() {
   var d = S.bookData, h = '<div style="max-width:560px;margin:0 auto;padding:14px">';
   var lang = '<button type="button" class="link" data-act="lang" style="float:inline-end">' + (S.lang === 'ar' ? 'English' : 'عربي') + '</button>';
@@ -2099,9 +2302,15 @@ function vMoved() {
 }
 function startApp() {
   S.lang = ls('cmms_lang') || 'en';
+  if (BOOT.verify && BOOT.v) {      // the QR on a printed work order: public check page (status now, no occupant data)
+    S.pubVerify = true; S.lang = ls('cmms_lang') || 'ar'; render();
+    call('pub.verify', { id: BOOT.verify, v: BOOT.v }, true).then(function (d) { S.verData = d; render(); }).catch(function () { S.verErr = 1; render(); });
+    return;
+  }
   if (!STATIC && newHome() && !(BOOT.wo && BOOT.t) && !(BOOT.book && BOOT.b)) { S.moved = true; render(); return; }      // the system lives on its own page now (GitHub): the old link points there; signature and booking links already sent still work here
   if (BOOT.board) {      // a trade board (QR on the technicians' room wall): PIN, then the trade's open orders
     S.pubBoard = true; S.lang = ls('cmms_lang') || 'ar';
+    if (needInstall()) { S.instGate = true; render(); return; }      // opened in the phone's browser: install the app first, with the steps
     var pin = ls('cmms_board_' + BOOT.board); if (pin) boardLoad(pin); else render();
     setInterval(function () { if (S.boardData && !document.hidden) boardLoad(ls('cmms_board_' + BOOT.board), true); }, 60000);
     return;
