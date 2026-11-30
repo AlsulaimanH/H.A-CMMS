@@ -197,6 +197,7 @@ var AR = {
   'Labor hours do not make sense above (hours on one order)':'ساعات العمل غير منطقية إذا زادت عن (ساعة على الطلب الواحد)','…or below (hours)':'…أو قلّت عن (ساعة)','The labor hours limits are not valid':'حدود ساعات العمل غير صحيحة','Too many hours':'ساعات أكثر من المعقول','Too few hours':'ساعات أقل من المعقول','expected between':'المتوقع بين','and':'و','on one order':'على الطلب الواحد','Usually the work was started and signed on different days. Write the real working hours of the team.':'غالباً بدأ العمل في يوم وانوقّع في يوم ثاني. اكتب ساعات العمل الفعلية للفريق.','Usually the work was started and signed at the same moment. Write the real working hours of the team.':'غالباً بدأ العمل وانوقّع في نفس اللحظة. اكتب ساعات العمل الفعلية للفريق.','The hours are correct':'الساعات صحيحة','Why are they correct? (required)':'ليش صحيحة؟ (مطلوب)','Correct the labor hours, or tick "The hours are correct" and write why':'صحّح ساعات العمل، أو حدد "الساعات صحيحة" واكتب السبب','Write why these hours are correct':'اكتب ليش هذي الساعات صحيحة','Labor confirmed':'تأكيد ساعات العمل','confirmed by':'أكدها','Labor hours to review':'مراجعة ساعات العمل','Show confirmed too':'إظهار المؤكدة أيضاً','Closed orders whose hours are more than':'الطلبات المقفلة اللي ساعاتها أكثر من','or less than':'أو أقل من','on one order (change the limits in Settings). Correct the hours, or confirm they are correct.':'على الطلب الواحد (تقدر تغيّر الحدود من الإعدادات). صحّح الساعات أو أكّد إنها صحيحة.','No orders with labor hours that do not make sense.':'ما فيه طلبات ساعاتها غير منطقية.','latest':'أحدث','Problem':'المشكلة','Signed on':'التوقيع','Correct as is':'صحيحة كما هي','closed orders this month have labor hours that do not make sense: the hours and costs below include them.':'طلبات مقفلة هذا الشهر ساعاتها غير منطقية، وساعات العمل والتكاليف تحت محسوبة فيها.','Review them':'راجعها',
   'Preview':'معاينة','Preview only: it cannot be printed from here. Use the Print button to print a numbered copy.':'معاينة فقط: ما تنطبع من هنا. للطباعة استخدم زر "طباعة" عشان تطلع نسخة مرقّمة.',
   'Technicians who did the work':'الفنيين اللي نفذوا العمل','Typed on the order':'مكتوب في الطلب','Suggested (ticked below — check them)':'مقترح (محدد تحت — تأكد منه)','Not found in the list':'ما لقيناه في القائمة','New technicians (not in the list)':'فنيين جدد (مو موجودين في القائمة)','Choose the technicians who did the work':'اختر الفنيين اللي نفذوا العمل','Choose the technicians who did the work from the list before closing (typed names are not kept on a closed order)':'اختر الفنيين اللي نفذوا العمل من القائمة قبل الإقفال (الأسماء المكتوبة يدوي ما تنحفظ في الطلب المقفل)','Tick the names in the list above. Type here only someone who is not in the list, one name each, separated by commas.':'حدد الأسماء من القائمة فوق. واكتب هنا بس اللي اسمه مو موجود، كل اسم لحاله وافصل بينهم بفاصلة.',
+  'Fix typed technician names':'تصحيح أسماء الفنيين المكتوبة','A technician written in several ways (or two names in one line) shows here more than once.':'الفني المكتوب بأكثر من طريقة (أو اسمين في سطر واحد) يطلع هنا أكثر من مرة.','Names typed by hand in the work team of the orders (old ones too). Link each name once to the right technicians: it is corrected in every order that has it, and next time it is linked by itself.':'أسماء انكتبت باليد في فريق العمل بالطلبات (حتى القديمة). اربط كل اسم مرة وحدة بالفنيين الصح: ينصلح في كل الطلبات اللي فيها هذا الاسم، والمرة الجاية يرتبط لحاله.','No typed names left: every work team is from the list.':'ما بقى أسماء مكتوبة باليد: كل فرق العمل من القائمة.','typed names':'اسم مكتوب','Apply all complete suggestions':'اعتماد كل الاقتراحات الكاملة','Typed name':'الاسم المكتوب','Suggested':'المقترح','Link':'ربط','Link typed name':'ربط الاسم المكتوب','Tick the technicians this name means (one or more). It is corrected in all these orders.':'حدد الفنيين اللي يقصدهم هذا الاسم (واحد أو أكثر). ينصلح في كل هذي الطلبات.','Corrected in':'تم التصحيح في','Link these names to the suggested technicians?':'ربط هذي الأسماء بالفنيين المقترحين؟','Work team corrected':'تصحيح فريق العمل',
   'HVAC':'تكييف','Plumbing':'سباكة','Electrical':'كهرباء','Mechanical':'ميكانيكا','Fire Fighting':'مكافحة حريق','Civil':'مدني','General Maintenance':'صيانة عامة'
 };
 
@@ -688,7 +689,7 @@ function render() {
   if (S.pub) { app.innerHTML = outboxBar() + vSign(); initSig(); return; }
   if (S.moved) { app.innerHTML = vMoved(); return; }
   if (!S.token || !S.me) { app.innerHTML = vLogin(); return; }
-  var cur = { order: 'orders', asset: 'assets', labor: 'kpi' }[S.view.n] || S.view.n, mineCount = S.orders.filter(isMine).length + (has('approve') ? (S.settings.nameReqs || []).length : 0);
+  var cur = { order: 'orders', asset: 'assets', labor: 'kpi', names: 'users' }[S.view.n] || S.view.n, mineCount = S.orders.filter(isMine).length + (has('approve') ? (S.settings.nameReqs || []).length : 0);
   app.innerHTML = viewAsBar() + outboxBar() + '<header class="bar"><b>' + esc(S.settings.company) + '</b><span class="sp"></span><button class="link" data-act="refresh" title="Refresh">⟳</button><button class="link" data-act="lang">' + (S.lang === 'ar' ? 'EN' : 'عربي') + '</button><button class="link" data-act="me">' + esc(S.me.name) + '</button></header>' +
     '<nav class="nav">' + NAV.filter(function (n) { return !n[2] || n[2](); }).map(function (n) { return '<button class="' + (cur === n[0] ? 'on' : '') + '" data-act="go" data-n="' + n[0] + '">' + t(n[1]) + (n[0] === 'inbox' && mineCount ? '<span class="cnt">' + mineCount + '</span>' : '') + '</button>'; }).join('') + '</nav>' +
     '<main class="main">' + (V[S.view.n] || V.home)() + '</main>';
@@ -1130,7 +1131,7 @@ function canManage(u) { return has('users') || (has('usersLimited') && ['supervi
 function canDelete(u) { return u.id !== S.me.id && (has('users') || (has('usersLimited') && ['viewer', 'technician', 'supervisor', 'engineer', 'procurement'].indexOf(u.role) >= 0)); }
 V.users = function () {
   var full = has('users') || has('usersLimited');      // usernames and emails are shown to the owner and the admin only
-  return '<div class="head"><h2>' + t('Users') + '</h2><span class="sp"></span><button class="btn" data-act="user.dlg">+ ' + t('New user') + '</button></div><div class="card scroll"><table class="t"><tr><th>' + t('Name') + '</th>' + (full ? '<th>' + t('Username') + '</th>' : '') + '<th>' + t('Role') + '</th>' + (full ? '<th>' + t('Email') + '</th>' : '') + '<th>' + t('Trade') + '</th><th>' + t('Status') + '</th><th></th></tr>' +
+  return '<div class="head"><h2>' + t('Users') + '</h2><span class="sp"></span>' + (has('approve') ? '<button class="btn ghost" data-act="go" data-n="names">✍️ ' + t('Fix typed technician names') + '</button>' : '') + '<button class="btn" data-act="user.dlg">+ ' + t('New user') + '</button></div><div class="card scroll"><table class="t"><tr><th>' + t('Name') + '</th>' + (full ? '<th>' + t('Username') + '</th>' : '') + '<th>' + t('Role') + '</th>' + (full ? '<th>' + t('Email') + '</th>' : '') + '<th>' + t('Trade') + '</th><th>' + t('Status') + '</th><th></th></tr>' +
     S.users.filter(function (u) { return u.status !== 'Deleted' && (u.role !== 'owner' || S.me.role === 'owner'); }).sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (u) {      // owner accounts: only in the owner's own view, never in a "view as" view
       return '<tr><td>' + esc(u.name) + '</td>' + (full ? '<td>' + esc(u.username || '') + '</td>' : '') + '<td>' + esc(t(u.role)) + '</td>' + (full ? '<td dir="ltr">' + (u.email ? esc(u.email) : '<span class="muted">—</span>') + '</td>' : '') + '<td>' + esc(t(u.trade || '')) + ((u.altTrades || []).length ? ' <span class="muted sm">+' + u.altTrades.length + '</span>' : '') + '</td><td>' + badge(u.status) + '</td><td>' +
         (canManage(u) ? '<button class="link sm" data-act="user.dlg" data-id="' + u.id + '">' + t('Edit') + '</button><button class="link sm" data-act="user.reset" data-id="' + u.id + '">' + t('Reset password') + '</button>' : '') +
@@ -1536,6 +1537,30 @@ function teamPicker(o) {
     }
   };
 }
+/* ---- old orders: typed technician names → linked to the people in the list (in every order at once) */
+function namesLoad() { S.tnames = { busy: 1 }; call('team.typed', {}, true).then(function (d) { S.tnames = d; render(); }).catch(function () { S.tnames = { err: 1 }; render(); }); }
+function nameSug(row) {      // suggested people for one typed name, and the pieces nobody matches
+  var people = teamPeople(row.trades[0] || ''), hit = [], miss = [];
+  splitN(row.name).forEach(function (pc) { var r = matchPiece(pc, people); if (r.length) r.forEach(function (k) { if (hit.indexOf(k) < 0) hit.push(k); }); else miss.push(pc); });
+  return { people: people, hit: hit, miss: miss, name: function (k) { var x = people.filter(function (y) { return y.k === k; })[0]; return x ? x.name : ''; } };
+}
+V.names = function () {
+  if (!has('approve')) return '<p class="muted">' + t('You do not have permission for this action') + '</p>';
+  var D = S.tnames; if (!D) { setTimeout(namesLoad, 0); D = { busy: 1 }; }
+  var h = '<div class="head"><button class="link" data-act="go" data-n="users">← ' + t('Users') + '</button></div><div class="head"><h2>' + t('Fix typed technician names') + '</h2><span class="sp"></span><button class="btn sm ghost" data-act="names.reload">⟳ ' + t('Refresh') + '</button></div>';
+  if (D.busy) return h + '<p class="muted">' + t('Loading…') + '</p>';
+  if (D.err) return h + '<p class="bad">' + t('Connection problem. Try again.') + '</p>';
+  h += '<p class="muted sm">' + t('Names typed by hand in the work team of the orders (old ones too). Link each name once to the right technicians: it is corrected in every order that has it, and next time it is linked by itself.') + '</p>';
+  if (!D.list.length) return h + '<div class="card"><p>✅ ' + t('No typed names left: every work team is from the list.') + '</p></div>';
+  var full = D.list.filter(function (r) { var g = nameSug(r); return g.hit.length && !g.miss.length; }).length;
+  h += '<div class="head"><p class="sm" style="margin:0"><b>' + D.list.length + '</b> ' + t('typed names') + '</p><span class="sp"></span>' + (full ? '<button class="btn sm" data-act="names.all">✓ ' + t('Apply all complete suggestions') + ' (' + full + ')</button>' : '') + '</div>';
+  return h + '<div class="card scroll"><table class="t"><tr><th>' + t('Typed name') + '</th><th class="num">' + t('Orders') + '</th><th>' + t('Suggested') + '</th><th></th></tr>' + D.list.map(function (r, i) {
+    var g = nameSug(r);
+    return '<tr><td><b>' + esc(r.name) + '</b><div class="muted sm">' + esc(r.trades.map(function (x) { return t(x); }).join('، ')) + (r.ids.length ? ' · ' + r.ids.map(function (id) { return '<button class="link sm" style="padding:0" data-act="go" data-n="order" data-id="' + esc(id) + '">' + esc(id) + '</button>'; }).join(' ') : '') + '</div></td><td class="num">' + r.n + '</td>' +
+      '<td>' + (g.hit.length ? g.hit.map(function (k) { return '<span class="badge" style="background:#e6f2ee;color:#17453a;margin:1px">' + esc(g.name(k)) + '</span>'; }).join(' ') : '') + (g.miss.length ? ' <span class="bad sm">' + t('Not found in the list') + ': ' + esc(g.miss.join('، ')) + '</span>' : '') + '</td>' +
+      '<td class="nw"><button class="btn sm" data-act="names.fix" data-i="' + i + '">' + t('Link') + '</button></td></tr>';
+  }).join('') + '</table></div>';
+};
 /* ---- labor hours that do not make sense (limits in Settings) */
 function laborLimC() { var s = S.settings || {}; return { max: Number(s.laborMax) > 0 ? Number(s.laborMax) : 8, min: s.laborMin != null && s.laborMin !== '' ? Number(s.laborMin) : 0.25 }; }
 function laborOddC(h) { if (h === '' || h == null || isNaN(Number(h))) return ''; var l = laborLimC(); h = Number(h); return h > l.max ? 'long' : h < l.min ? 'short' : ''; }
@@ -1623,6 +1648,7 @@ function kpiBody(d, pr) {
     (d.cost.rate ? '' : '<p class="muted sm">' + t('Set the labor cost per hour in Settings.') + '</p>'));
   if (d.byTrade.length) h += sec('By trade', tbl([L('Trade'), L('Received'), L('Finished'), L('On time') + ' %', L('Avg resolution (h)'), L('Backlog')],
     d.byTrade.map(function (x) { return [L(x.trade || 'No trade'), x.rec, x.done, pctTxt(x.pct), numTxt(x.res), x.backlog]; })));
+  if (d.techs.length && !pr && has('approve')) h += '<p class="sm" style="margin:14px 0 -6px">' + t('A technician written in several ways (or two names in one line) shows here more than once.') + ' <button class="link" data-act="go" data-n="names">' + t('Fix typed technician names') + '</button></p>';
   if (d.techs.length) h += sec('Technicians performance', tbl([L('Technician'), L('Orders finished'), L('On time') + ' %', L('Labor hours')], d.techs.map(function (x) { return [esc(x.name), x.n, pctTxt(x.pct), money(x.h)]; })));
   if (d.top.length) h += sec('Assets with the most faults', tbl([L('Asset'), L('Location'), L('Corrective orders')], d.top.map(function (x) { return [esc(x.code + (x.name ? ' — ' + x.name : '')), esc(x.path), x.n]; })));
   h += (pr ? '<h3>' + L('How the figures are worked out') + '</h3>' : '<h3 style="margin-top:14px">' + t('How the figures are worked out') + '</h3>') + '<ul class="kdef">' + ['On time: the work was finished (occupant signature, or closing) by the target time of the order.', 'Response: from creating the order to starting the work. Resolution: from creating the order to finishing the work.',
@@ -1653,6 +1679,30 @@ function printReport(d, w, pr) {
 /* ---------- actions ---------- */
 var A = {
   'pv.close': function () { closePreview(); },
+  'names.reload': function () { namesLoad(); render(); },
+  'names.fix': function (d) {
+    var r = S.tnames && S.tnames.list[Number(d.i)]; if (!r) return;
+    var g = nameSug(r);
+    modal(t('Link typed name') + ': ' + r.name, '<p class="muted sm">' + r.n + ' ' + t('orders') + ' · ' + t('Tick the technicians this name means (one or more). It is corrected in all these orders.') + '</p>' +
+      (g.miss.length ? '<div class="note sm" style="border-color:#e0a800;background:#fff8e1">' + t('Not found in the list') + ': ' + g.miss.map(function (m) { return '<b>' + esc(m) + '</b> <button type="button" class="link sm" data-act="team.addNew" data-n="' + esc(m) + '">+ ' + t('Add as a new technician') + '</button>'; }).join(' · ') + '</div>' : '') +
+      '<div class="checks" id="tmChecks" style="max-height:260px;overflow:auto">' + g.people.map(function (p) { var c = g.hit.indexOf(p.k) >= 0; return '<label' + (c ? ' style="background:#fff8e1;border-radius:6px"' : '') + '><input type="checkbox" name="tk[]" value="' + esc(p.k) + '"' + (c ? ' checked' : '') + '> ' + esc(p.name) + ' <span class="muted sm">' + (p.wo ? t('without account') + ' · ' : '') + esc(t(p.trade)) + '</span></label>'; }).join('') + '</div>' +
+      fld('New technicians (not in the list)', 'newNames', '', { ph: 'Names separated by commas' }), { ok: 'Save', onOk: function (v) {
+        var ks = v.tk || [], q = { key: r.key, trade: r.trades[0] || '', ids: ks.filter(function (k) { return k[0] === 'u'; }).map(function (k) { return k.slice(1); }), wids: ks.filter(function (k) { return k[0] === 'w'; }).map(function (k) { return k.slice(1); }), newNames: v.newNames || '' };
+        if (!q.ids.length && !q.wids.length && !splitN(q.newNames).length) return toast(t('Choose the technicians who did the work'), 1);
+        call('team.map', q).then(function (res) { merge(res); closeModal(); S.tnames.list = S.tnames.list.filter(function (x) { return x !== r; }); render(); toast(t('Corrected in') + ' ' + res.fixed + ' ' + t('orders'), 0, 1); refresh(); }).catch(function () {});
+      } });
+  },
+  'names.all': function () {      // every name whose pieces all have a suggestion, one after the other
+    var rows = (S.tnames.list || []).filter(function (r) { var g = nameSug(r); return g.hit.length && !g.miss.length; });
+    if (!rows.length || !confirm(t('Link these names to the suggested technicians?') + ' (' + rows.length + ')')) return;
+    var done = 0, orders = 0;
+    (function next() {
+      var r = rows.shift(); if (!r) { toast(t('Corrected in') + ' ' + orders + ' ' + t('orders') + ' · ' + done + ' ' + t('typed names'), 0, 1); refresh(); return; }
+      var g = nameSug(r); toast('… ' + (done + 1) + ' / ' + (done + rows.length + 1), 0, 1);
+      call('team.map', { key: r.key, trade: r.trades[0] || '', ids: g.hit.filter(function (k) { return k[0] === 'u'; }).map(function (k) { return k.slice(1); }), wids: g.hit.filter(function (k) { return k[0] === 'w'; }).map(function (k) { return k.slice(1); }) }, true)
+        .then(function (res) { done++; orders += res.fixed || 0; S.tnames.list = S.tnames.list.filter(function (x) { return x !== r; }); render(); next(); }).catch(function () { render(); });
+    })();
+  },
   'team.addNew': function (d, el) { var f = $('#dlg [name=newNames]'); if (!f) return; var cur = splitN(f.value); if (cur.map(normN).indexOf(normN(d.n)) < 0) cur.push(d.n); f.value = cur.join(', '); if (el) el.remove(); if (S.tmUpd) S.tmUpd(); },
   'order.preview': function (d) {      // no copy number is used and nothing is logged
     var o = S.ix.orders[d.id]; if (!o || !canPrint()) return;
