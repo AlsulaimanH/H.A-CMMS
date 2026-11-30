@@ -92,7 +92,8 @@ canvas.sig{border:1px dashed #8a9a93;border-radius:8px;background:#fff;touch-act
 .cred{font:600 16px/1.6 ui-monospace,Consolas,monospace;background:#f0f3f2;border-radius:8px;padding:10px;user-select:all}
 #print{display:none}
 @media (max-width:600px){.grid2{grid-template-columns:1fr}.main{padding:10px}.facts{grid-template-columns:1fr}.facts dt{margin-top:6px}}
-@media print{#app,#modal,#toast,#load{display:none!important}#print{display:block}}
+@media print{#app,#modal,#toast,#load,#pv{display:none!important}#print{display:block}}
+#pv{position:fixed;inset:0;z-index:60;background:rgba(20,30,28,.75);display:flex;flex-direction:column}#pv .pvbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#17453c;color:#fff;padding:8px 14px}#pv .pvbar .pvno{flex:1;font-size:12px;opacity:.85;min-width:180px}#pv .pvbox{flex:1;overflow:auto;padding:8px;text-align:center}#pv .pvwrap{margin:0 auto;overflow:hidden;direction:ltr}#pv iframe{width:830px;height:1180px;border:0;background:#8a9290;display:block;transform-origin:0 0}
 .vas{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:7px 12px;background:#fbfaf6;border-bottom:1px solid #e4e1d8}.vas>span:first-child{letter-spacing:.08em;margin-inline-end:4px}.vas button{border:0;background:none;padding:6px 12px;border-radius:999px;font:inherit;font-size:14px;cursor:pointer;color:#33413c}.vas button.on{background:#17453c;color:#fff;font-weight:600}.vasn{margin-inline-start:auto;color:#9a6b00}
 .ascroll{display:block;max-height:230px}.ascroll label{display:flex;gap:8px;align-items:center;padding:4px 0}.ascroll input[type=checkbox]{width:auto;margin:0;flex:none}
 .obx{background:#fff4d6;border-bottom:1px solid #e8c768;padding:8px 14px;font-size:14px}
@@ -194,6 +195,8 @@ var AR = {
   'KPI report':'تقرير المؤشرات','Monthly KPI report':'تقرير مؤشرات الأداء الشهري','Month':'الشهر','Choose a month':'اختر الشهر','The month has not ended: the figures are preliminary.':'الشهر ما خلص: الأرقام مبدئية.','Orders received':'الطلبات المستلمة','Work finished':'الأعمال المنجزة','On-time (SLA)':'الإنجاز في الوقت (SLA)','Backlog at month end':'المتراكم نهاية الشهر','Overdue at month end':'المتأخر نهاية الشهر','PM compliance':'الالتزام بالصيانة الوقائية','Rework rate':'نسبة تكرار العطل','Avg response (h)':'متوسط الاستجابة (ساعة)','Avg resolution (h)':'متوسط الإنجاز (ساعة)','Volume':'حجم العمل','Closed in the month':'أُغلقت خلال الشهر','Cancelled as duplicates':'أُلغيت كمكررة','Repeat reports added to open orders':'بلاغات متكررة انضافت لطلبات مفتوحة','Target time by priority':'الوقت المستهدف حسب الأولوية','Target (h)':'المستهدف (ساعة)','Finished':'المنجز','On time':'في الوقت','Quality':'الجودة','Rework (repeat fault within 30 days)':'تكرار العطل (خلال 30 يوم)','Closed with occupant signature':'أُغلقت بتوقيع الساكن','No signature needed (location rule)':'لا يحتاج توقيع (حسب الموقع)','Appointments in the month':'المواعيد خلال الشهر','Appointments kept':'المواعيد الملتزم بها','Missed appointments':'المواعيد الفائتة','Preventive maintenance':'الصيانة الوقائية','PM orders due':'أوامر وقائية مستحقة','PM done':'المنجز منها','PM done on time':'المنجز في الوقت','Spare parts and cost':'قطع الغيار والتكلفة','Spare parts requests (SPR)':'طلبات قطع الغيار (SPR)','Avg time until the parts are on site (days)':'متوسط وصول القطع للموقع (يوم)','Technician-hours':'ساعات عمل الفنيين','Labor cost':'تكلفة العمالة','Parts cost':'تكلفة القطع','Total maintenance cost':'إجمالي تكلفة الصيانة','By trade':'حسب التخصص','Received':'المستلم','Backlog':'المتراكم','Technicians performance':'أداء الفنيين','Orders finished':'الطلبات المنجزة','Assets with the most faults':'الأصول الأكثر أعطالاً','Corrective orders':'أوامر تصحيحية','How the figures are worked out':'طريقة الحساب','KPI report from the system':'تقرير مؤشرات صادر من النظام','These are the figures recorded when the report was printed. Compare them with the paper.':'هذي الأرقام المسجلة وقت طباعة التقرير. قارنها بالورقة.','Preliminary — the month had not ended':'مبدئي — الشهر ما كان خالص','Report':'التقرير',
   'On time: the work was finished (occupant signature, or closing) by the target time of the order.':'في الوقت: انتهى العمل (توقيع الساكن أو الإقفال) قبل الموعد المستهدف للطلب.','Response: from creating the order to starting the work. Resolution: from creating the order to finishing the work.':'الاستجابة: من إنشاء الطلب إلى بدء العمل. الإنجاز: من إنشاء الطلب إلى انتهاء العمل.','Backlog: orders created before the end of the month whose work was not finished by then.':'المتراكم: طلبات أُنشئت قبل نهاية الشهر وما خلص شغلها لين نهايته.','Preventive: orders due in the month (cancelled ones are not counted).':'الوقائية: الأوامر المستحقة خلال الشهر (الملغاة ما تنحسب).','Rework: a corrective order on the same asset (or the same location without an asset) within 30 days of an earlier one.':'تكرار العطل: أمر تصحيحي على نفس الأصل (أو نفس الموقع لو بدون أصل) خلال 30 يوم من أمر سابق.','Cost: the orders closed in the month.':'التكلفة: الطلبات المقفلة خلال الشهر.',
   'Labor hours do not make sense above (hours on one order)':'ساعات العمل غير منطقية إذا زادت عن (ساعة على الطلب الواحد)','…or below (hours)':'…أو قلّت عن (ساعة)','The labor hours limits are not valid':'حدود ساعات العمل غير صحيحة','Too many hours':'ساعات أكثر من المعقول','Too few hours':'ساعات أقل من المعقول','expected between':'المتوقع بين','and':'و','on one order':'على الطلب الواحد','Usually the work was started and signed on different days. Write the real working hours of the team.':'غالباً بدأ العمل في يوم وانوقّع في يوم ثاني. اكتب ساعات العمل الفعلية للفريق.','Usually the work was started and signed at the same moment. Write the real working hours of the team.':'غالباً بدأ العمل وانوقّع في نفس اللحظة. اكتب ساعات العمل الفعلية للفريق.','The hours are correct':'الساعات صحيحة','Why are they correct? (required)':'ليش صحيحة؟ (مطلوب)','Correct the labor hours, or tick "The hours are correct" and write why':'صحّح ساعات العمل، أو حدد "الساعات صحيحة" واكتب السبب','Write why these hours are correct':'اكتب ليش هذي الساعات صحيحة','Labor confirmed':'تأكيد ساعات العمل','confirmed by':'أكدها','Labor hours to review':'مراجعة ساعات العمل','Show confirmed too':'إظهار المؤكدة أيضاً','Closed orders whose hours are more than':'الطلبات المقفلة اللي ساعاتها أكثر من','or less than':'أو أقل من','on one order (change the limits in Settings). Correct the hours, or confirm they are correct.':'على الطلب الواحد (تقدر تغيّر الحدود من الإعدادات). صحّح الساعات أو أكّد إنها صحيحة.','No orders with labor hours that do not make sense.':'ما فيه طلبات ساعاتها غير منطقية.','latest':'أحدث','Problem':'المشكلة','Signed on':'التوقيع','Correct as is':'صحيحة كما هي','closed orders this month have labor hours that do not make sense: the hours and costs below include them.':'طلبات مقفلة هذا الشهر ساعاتها غير منطقية، وساعات العمل والتكاليف تحت محسوبة فيها.','Review them':'راجعها',
+  'Preview':'معاينة','Preview only: it cannot be printed from here. Use the Print button to print a numbered copy.':'معاينة فقط: ما تنطبع من هنا. للطباعة استخدم زر "طباعة" عشان تطلع نسخة مرقّمة.',
+  'Technicians who did the work':'الفنيين اللي نفذوا العمل','Typed on the order':'مكتوب في الطلب','Suggested (ticked below — check them)':'مقترح (محدد تحت — تأكد منه)','Not found in the list':'ما لقيناه في القائمة','New technicians (not in the list)':'فنيين جدد (مو موجودين في القائمة)','Choose the technicians who did the work':'اختر الفنيين اللي نفذوا العمل','Choose the technicians who did the work from the list before closing (typed names are not kept on a closed order)':'اختر الفنيين اللي نفذوا العمل من القائمة قبل الإقفال (الأسماء المكتوبة يدوي ما تنحفظ في الطلب المقفل)','Tick the names in the list above. Type here only someone who is not in the list, one name each, separated by commas.':'حدد الأسماء من القائمة فوق. واكتب هنا بس اللي اسمه مو موجود، كل اسم لحاله وافصل بينهم بفاصلة.',
   'HVAC':'تكييف','Plumbing':'سباكة','Electrical':'كهرباء','Mechanical':'ميكانيكا','Fire Fighting':'مكافحة حريق','Civil':'مدني','General Maintenance':'صيانة عامة'
 };
 
@@ -974,7 +977,7 @@ V.order = function () {
   }
   if (o.status !== 'Cancelled' && (has('close') || (has('spr') && SPR_OK.indexOf(o.status) >= 0))) acts.push(b('Spare parts', 'order.partsDlg', 'ghost'));
   if (o.status === 'Closed' && has('close')) { if (reopenLeft(o)) acts.push(b('Reopen', 'order.reopenDlg', 'ghost')); }
-  if (canPrint()) acts.push(b('Print', 'order.print', 'ghost'));
+  if (canPrint()) { acts.push(b('Preview', 'order.preview', 'ghost')); acts.push(b('Print', 'order.print', 'ghost')); }
   if (S.me.role === 'owner') acts.push(b('Delete order', 'order.deleteDlg', 'danger'));
   var offTrade = o.trade && (o.techs || []).some(function (id) { var u = S.ix.users[id]; return u && u.trade !== o.trade && (u.altTrades || []).indexOf(o.trade) < 0; });
   function row(k, v) { return v ? '<dt>' + t(k) + '</dt><dd>' + v + '</dd>' : ''; }
@@ -1217,7 +1220,7 @@ function signoffForm(c) {
   }).join('') + '</div>' : '') +
     ((c.workers || []).length ? '<div class="f"><span>' + t('Technicians without an account') + '</span></div><div class="checks">' + c.workers.slice().sort(function (a, b) { return ((c.trade && a.trade !== c.trade) ? 1 : 0) - ((c.trade && b.trade !== c.trade) ? 1 : 0) || a.name.localeCompare(b.name); }).map(function (w) {
       return '<label><input type="checkbox" name="wids[]" value="' + esc(w.id) + '"' + ((c.teamWids || []).indexOf(w.id) >= 0 ? ' checked' : '') + '> ' + esc(w.name) + ' <span class="muted sm">' + esc(t(w.trade || '')) + '</span></label>'; }).join('') + '</div>' : '') +
-    fld('Other technicians (not registered)', 'others', c.teamOthers || '', { ph: 'Names separated by commas' });
+    fld('Other technicians (not registered)', 'others', c.teamOthers || '', { ph: 'Names separated by commas' }) + '<p class="muted sm" style="margin-top:-6px">' + t('Tick the names in the list above. Type here only someone who is not in the list, one name each, separated by commas.') + '</p>';
   h += '<div class="sec">2 · ' + t('What is needed?') + '</div>' + (both ? '<div class="checks" style="margin-top:6px">' +
       '<label><input type="radio" name="mode" value="close" checked> <b>' + t('The work is finished — close the order') + '</b></label><label><input type="radio" name="mode" value="parts"> <b>' + t('Spare parts are needed') + '</b></label></div>'
     : '<input type="hidden" name="mode" value="' + c.modes[0] + '"><p class="sm" style="margin:6px 0"><b>' + t(c.modes[0] === 'parts' ? 'Spare parts are needed' : 'The work is finished — close the order') + '</b></p>') +
@@ -1310,6 +1313,7 @@ var PRINT_CSS = 'body{font:13px/1.4 Arial,Tahoma,sans-serif;color:#000;margin:14
 var FIT_JS = 'function fitForm(d){var e=d.querySelector(".jf");if(!e)return;e.style.zoom=1;var max=262*96/25.4,h=e.scrollHeight;if(h>max)e.style.zoom=(Math.floor(max/h*1000)/1000).toFixed(3);}';      // 262 mm of the 281 mm on an A4 page with 8 mm margins: room to spare
 function printWin() { var w = null; try { w = window.open('', '_blank'); if (w && w.document) w.document.write('<p style="font:14px sans-serif;padding:20px">…</p>'); } catch (e) { w = null; } return w; }
 function printDoc(title, body, ltr, w) {
+  if (S.pvMode) return showPreview(title, body, ltr);
   var html = '<!doctype html><html dir="' + (S.lang === 'ar' && !ltr ? 'rtl' : 'ltr') + '"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + PRINT_CSS + '</style></head><body>' + body + '<scr' + 'ipt>' + FIT_JS + 'window.addEventListener("beforeprint",function(){fitForm(document)});window.onload=function(){fitForm(document);setTimeout(function(){fitForm(document);window.print()},350)}</scr' + 'ipt></body></html>';
   if (!w) { try { w = window.open('', '_blank'); } catch (e) { w = null; } }
   if (w && w.document) { w.document.open(); w.document.write(html); w.document.close(); }
@@ -1322,6 +1326,28 @@ function printDoc(title, body, ltr, w) {
     if (!imgs.length) fire(); else setTimeout(fire, 1500);
   }
 }
+// Preview: the printed page shown inside the system. It cannot be printed from here (no print command, and its print view is blank).
+var PV_CSS = 'html{background:#8a9290!important}body{background:#fff!important;width:210mm;min-height:297mm;margin:12px auto!important;padding:8mm!important;box-sizing:border-box;box-shadow:0 2px 12px rgba(0,0,0,.35)}@media print{html,body{display:none!important}}';
+function showPreview(title, body, ltr) {
+  var html = '<!doctype html><html dir="' + (S.lang === 'ar' && !ltr ? 'rtl' : 'ltr') + '"><head><meta charset="utf-8"><style>' + PRINT_CSS + '</style></head><body>' + body + '<style>' + PV_CSS + '</style><scr' + 'ipt>' + FIT_JS +
+    'window.print=function(){};document.addEventListener("keydown",function(e){if((e.ctrlKey||e.metaKey)&&(e.key==="p"||e.key==="P")){e.preventDefault();e.stopPropagation();}},true);document.addEventListener("contextmenu",function(e){e.preventDefault()});' +
+    'window.onload=function(){fitForm(document);setTimeout(function(){fitForm(document);parent.postMessage({pvH:document.documentElement.scrollHeight},"*")},300)}</scr' + 'ipt></body></html>';
+  closePreview();
+  var ov = document.createElement('div'); ov.id = 'pv';
+  ov.innerHTML = '<div class="pvbar"><b>👁 ' + t('Preview') + ' — ' + esc(title) + '</b><span class="pvno">' + t('Preview only: it cannot be printed from here. Use the Print button to print a numbered copy.') + '</span><button type="button" class="btn sm" data-act="pv.close">✕ ' + t('Close') + '</button></div><div class="pvbox"><div class="pvwrap"><iframe title="preview" sandbox="allow-scripts"></iframe></div></div>';
+  document.body.appendChild(ov);
+  var fr = ov.querySelector('iframe'); fr.srcdoc = html;
+  function fit() {      // scaled with a transform, so on a phone the whole sheet shows
+    var box = ov.querySelector('.pvbox'), wr = ov.querySelector('.pvwrap'); if (!box) return;
+    var z = Math.max(0.2, Math.min(1, (box.clientWidth - 16) / 830)), h = parseFloat(fr.style.height) || 1180;
+    fr.style.transform = 'scale(' + z.toFixed(3) + ')'; wr.style.width = Math.round(830 * z) + 'px'; wr.style.height = Math.round(h * z) + 'px';
+  }
+  fit(); S.pvFit = fit; window.addEventListener('resize', fit);
+}
+function closePreview() { var o = $('#pv'); if (o) o.remove(); if (S.pvFit) { window.removeEventListener('resize', S.pvFit); S.pvFit = null; } }
+window.addEventListener('message', function (e) { var fr = $('#pv iframe'); if (fr && e.source === fr.contentWindow && e.data && e.data.pvH) { fr.style.height = (Number(e.data.pvH) + 30) + 'px'; if (S.pvFit) S.pvFit(); } });
+document.addEventListener('keydown', function (e) { if ($('#pv') && (e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) { e.preventDefault(); toast(t('Preview only: it cannot be printed from here. Use the Print button to print a numbered copy.'), 1); } if ($('#pv') && e.key === 'Escape') closePreview(); });
+function preview(fn) { S.pvMode = true; try { fn(); } finally { S.pvMode = false; } }
 /* ---- Job order form (the organisation's own Maintenance Work Order Form), filled from the order ---- */
 var FORM_CSS = '@page{size:A4;margin:8mm}html,body{margin:0!important;padding:0!important}.jf,.jf *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}.jf{font:9pt/1.2 Calibri,Carlito,Arial,Tahoma,sans-serif;color:#000;width:188mm;margin:0 auto;overflow:hidden;page-break-inside:avoid}.jf *{box-sizing:border-box}.jf table{width:100%;border-collapse:collapse;margin:0;table-layout:fixed}.jf td{border:0;padding:2.2px 4px;vertical-align:middle;text-align:left;overflow:hidden}.jf .nw{white-space:nowrap}' +
   '.jf .bx{border:1.6px solid #000}.jf .band{height:5px;background:#DEEBF7;border-left:1.6px solid #000;border-right:1.6px solid #000}.jf .sec{background:#FFF2CC;border:1.6px solid #000;font-weight:700;font-size:11.5pt;padding:1px 8px;display:flex;justify-content:space-between}' +
@@ -1404,7 +1430,9 @@ var MARK_CSS = '.pwrap{position:relative}.wm{position:absolute;left:0;top:0;righ
   '.wm .ws{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-32deg);text-align:center;white-space:nowrap;font:800 46px/1.25 Arial,Tahoma,sans-serif;opacity:.16;border:5px solid;padding:10px 26px;border-radius:12px}.wm .ws small{display:block;font-size:24px;font-weight:700}' +
   '.pfoot{display:flex;gap:10px;align-items:center;border-top:1px solid #000;margin-top:6px;padding-top:5px;font:8.5pt/1.35 Arial,Tahoma,sans-serif;color:#000}.pfoot img{width:22mm;height:22mm;flex:none}.pfoot .sp{flex:1;min-width:0}' +
   'table.pgw{width:100%;border-collapse:collapse;margin:0!important;page-break-inside:auto!important}table.pgw>thead>tr>td,table.pgw>tbody>tr>td{border:0!important;padding:0!important;width:auto!important;background:none!important}table.pgw>thead{display:table-header-group}' +
-  '.phead{display:flex;align-items:center;gap:8px;padding-bottom:4px;margin-bottom:6px;border-bottom:1px solid #000;font:8.5pt/1.35 Arial,Tahoma,sans-serif;color:#000}.phead img{width:17mm;height:17mm;flex:none}';
+  '.phead{display:flex;align-items:center;gap:8px;padding-bottom:4px;margin-bottom:6px;border-bottom:1px solid #000;font:8.5pt/1.35 Arial,Tahoma,sans-serif;color:#000}.phead img{width:17mm;height:17mm;flex:none}' +
+  '.qrph{width:17mm;height:17mm;flex:none;border:1.5px dashed #888;color:#888;display:flex;align-items:center;justify-content:center;font:700 10pt Arial,sans-serif;margin:0 auto;box-sizing:border-box}';
+var QR_PH = '<div class="qrph">QR</div>';
 function withQr(fn) {      // loads the small QR library once (same as the asset labels); prints without the QR if it cannot load
   if (window.qrcode) return fn();
   var s = document.createElement('script'), done = false, go = function () { if (!done) { done = true; fn(); } };
@@ -1419,10 +1447,10 @@ function pageHead(qr, id, n) {
 function onEveryPage(head, body) { return head ? '<table class="pgw"><thead><tr><td>' + head + '</td></tr></thead><tbody><tr><td>' + body + '</td></tr></tbody></table>' : body; }
 function printMarks(o, pr) {
   var logo = S.settings.logoRight || S.settings.logoLeft, st = o.status === 'Closed' ? null : o.status === 'Cancelled' || o.status === 'Deleted' ? ['ملغي', 'CANCELLED', '#b3261e'] : ['غير مكتمل – للعمل فقط', 'NOT CLOSED – FOR WORK ONLY', '#9a5b00'];
-  var wm = '<div class="wm">' + (st ? '<div class="ws" style="color:' + st[2] + ';border-color:' + st[2] + '"><span dir="rtl">' + st[0] + '</span><small>' + st[1] + '</small></div>' :      // not closed: the status stamp alone
-    logo ? '<img src="' + esc(logo) + '" alt="">' : '<div class="wl">' + esc(S.settings.company || 'H.A CMMS') + '</div>') + '</div>';      // closed: a faint logo (or the company name)
+  var wm = '<div class="wm">' + (st ? '<div class="ws" style="color:' + st[2] + ';border-color:' + st[2] + '"><span dir="rtl">' + st[0] + '</span><small>' + st[1] + '</small></div>' : '') + '</div>';      // not closed / cancelled: the status stamp; closed: nothing in the middle
   var url = verifyUrl(o, pr), qr = '';
   if (url && window.qrcode) { try { var q = qrcode(0, 'M'); q.addData(url); q.make(); qr = '<img src="' + q.createDataURL(4, 0) + '" alt="">'; } catch (e) { qr = ''; } }
+  if (!qr && S.pvMode) qr = QR_PH;      // preview: where the QR will be
   var d = new Date(), at = fd(d.toISOString());
   var by = esc((pr && pr.by) || (S.me && S.me.name) || ''), n = pr ? pr.n : '';
   var foot = '<div class="pfoot" dir="ltr"><div class="sp"><b>' + esc(o.id) + '</b>' + (n ? ' · Copy <b>#' + n + '</b>' : '') + ' · Printed by <b>' + by + '</b> · ' + esc(at) + ' · Status at printing: <b>' + esc(o.status) + '</b>' + (qr ? '<br>Scan the QR at the top to check this order in the system.' : '') + '</div>' +
@@ -1458,6 +1486,56 @@ function printLabel(a) {
 
 /* ---------- monthly KPI report: worked out on the server; printed with the same marks as the work orders ---------- */
 var MON_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'], MON_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/* ---- closing: the technicians who did the work are picked from the list; typed names are matched to suggestions */
+function normN(v) { return String(v == null ? '' : v).toLowerCase().replace(/[\s._\-]+/g, ' ').trim(); }
+function splitN(v) { return String(v || '').split(/\s*(?:[,،;\n\/\\&+]|\s(?:and|و)\s)\s*/i).map(function (x) { return x.trim(); }).filter(Boolean); }
+function lev(a, b) { if (Math.abs(a.length - b.length) > 2) return 9; var d = [], i, j; for (i = 0; i <= a.length; i++) d[i] = [i]; for (j = 0; j <= b.length; j++) d[0][j] = j; for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; }
+function teamPeople(trade) {
+  return S.users.filter(canWork).map(function (u) { return { k: 'u' + u.id, name: u.name, trade: u.trade || '' }; })
+    .concat(liveWorkers().map(function (w) { return { k: 'w' + w.id, name: w.name, trade: w.trade || '', wo: 1 }; }))
+    .sort(function (a, b) { return ((trade && a.trade !== trade) ? 1 : 0) - ((trade && b.trade !== trade) ? 1 : 0) || a.name.localeCompare(b.name); });
+}
+// One typed piece → listed people it most likely means ([] when unsure). "Tito"≈"TETO", "shofik"≈"Shofikul", "Johir Shofikul" → two people.
+function matchPiece(pc, people) {
+  var n = normN(pc); if (!n) return [];
+  var ex = people.filter(function (p) { return normN(p.name) === n; }); if (ex.length === 1) return [ex[0].k];
+  var fz = people.filter(function (p) { return n.length >= 4 && lev(normN(p.name), n) <= (n.length >= 8 ? 2 : 1); }); if (fz.length === 1) return [fz[0].k];
+  function tok(w) {
+    if (w.length < 3) return [];
+    var eq = people.filter(function (p) { return normN(p.name).split(' ').indexOf(w) >= 0; }); if (eq.length === 1) return [eq[0].k]; if (eq.length > 1) return [];
+    var f = people.filter(function (p) { return normN(p.name).split(' ').some(function (x) { return w.length >= 4 && x.length >= 4 && (x.indexOf(w) === 0 || w.indexOf(x) === 0 || lev(x, w) <= 1); }); });
+    return f.length === 1 ? [f[0].k] : [];
+  }
+  var out = []; n.split(' ').forEach(function (w) { tok(w).forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); }); });
+  return out;
+}
+function teamPicker(o) {
+  var people = teamPeople(o.trade), on = {}, sug = {}, typed = [], miss = [];
+  var team = o.team && o.team.length ? o.team : (o.techs || []).map(function (id) { return /^W/.test(id) ? { wid: id } : { id: id }; });
+  team.forEach(function (m) { if (m.id) on['u' + m.id] = 1; else if (m.wid) on['w' + m.wid] = 1; else if (m.name) typed.push(m.name); });
+  typed.forEach(function (nm) { splitN(nm).forEach(function (pc) { var r = matchPiece(pc, people); if (r.length) r.forEach(function (k) { sug[k] = 1; }); else if (miss.indexOf(pc) < 0) miss.push(pc); }); });
+  var nm = function (k) { var p = people.filter(function (x) { return x.k === k; })[0]; return p ? p.name : ''; };
+  var html = '<div class="sec">' + t('Technicians who did the work') + '</div>' +
+    (typed.length ? '<div class="note sm" style="border-color:#e0a800;background:#fff8e1">✍️ ' + t('Typed on the order') + ': <b>' + esc(typed.join(' · ')) + '</b>' +
+      (Object.keys(sug).length ? '<br>' + t('Suggested (ticked below — check them)') + ': <b>' + esc(Object.keys(sug).map(nm).join('، ')) + '</b>' : '') +
+      (miss.length ? '<br>' + t('Not found in the list') + ': ' + miss.map(function (m) { return '<b>' + esc(m) + '</b> <button type="button" class="link sm" data-act="team.addNew" data-n="' + esc(m) + '">+ ' + t('Add as a new technician') + '</button>'; }).join(' · ') : '') + '</div>' : '') +
+    '<div class="checks" id="tmChecks" style="max-height:210px;overflow:auto">' + people.map(function (p) {
+      var c = on[p.k] || sug[p.k];
+      return '<label' + (sug[p.k] && !on[p.k] ? ' style="background:#fff8e1;border-radius:6px"' : '') + '><input type="checkbox" name="tk[]" value="' + esc(p.k) + '"' + (c ? ' checked' : '') + '> ' + esc(p.name) + ' <span class="muted sm">' + (p.wo ? t('without account') + ' · ' : '') + esc(t(p.trade)) + '</span></label>';
+    }).join('') + '</div>' + fld('New technicians (not in the list)', 'newNames', '', { ph: 'Names separated by commas' });
+  return {
+    html: html,
+    init: function (dlg) {      // the number of technicians follows the ticked names
+      function upd() { var n = dlg.querySelectorAll('#tmChecks input:checked').length + splitN((dlg.querySelector('[name=newNames]') || {}).value).length, men = dlg.querySelector('[name=men]'); if (men && n) men.value = n; }
+      dlg.addEventListener('change', function (e) { if (e.target.closest('#tmChecks')) upd(); }); var nn = dlg.querySelector('[name=newNames]'); if (nn) nn.addEventListener('input', upd); S.tmUpd = upd; upd();
+    },
+    read: function (v) {
+      var ks = v.tk || [], q = { teamSet: 1, ids: ks.filter(function (k) { return k[0] === 'u'; }).map(function (k) { return k.slice(1); }), wids: ks.filter(function (k) { return k[0] === 'w'; }).map(function (k) { return k.slice(1); }), newNames: v.newNames || '' };
+      if (!q.ids.length && !q.wids.length && !splitN(q.newNames).length) { toast(t('Choose the technicians who did the work'), 1); return null; }
+      return q;
+    }
+  };
+}
 /* ---- labor hours that do not make sense (limits in Settings) */
 function laborLimC() { var s = S.settings || {}; return { max: Number(s.laborMax) > 0 ? Number(s.laborMax) : 8, min: s.laborMin != null && s.laborMin !== '' ? Number(s.laborMin) : 0.25 }; }
 function laborOddC(h) { if (h === '' || h == null || isNaN(Number(h))) return ''; var l = laborLimC(); h = Number(h); return h > l.max ? 'long' : h < l.min ? 'short' : ''; }
@@ -1508,7 +1586,7 @@ V.kpi = function () {
   var a = kpiArgs(), k = a.month + '|' + a.trade, K = S.kpi && S.kpi.k === k ? S.kpi : null;
   if (!K && S.kpiBusy !== k) setTimeout(kpiLoad, 0);
   var trs = tradeSup() ? myTrades() : BOOT.trades;
-  var h = '<div class="head"><h2>' + t('Monthly KPI report') + '</h2><span class="sp"></span>' + (K && K.d && canPrint() ? '<button class="btn" data-act="kpi.print">🖨 ' + t('Print') + '</button>' : '') + '</div>' +
+  var h = '<div class="head"><h2>' + t('Monthly KPI report') + '</h2><span class="sp"></span>' + (K && K.d && canPrint() ? '<button class="btn ghost" data-act="kpi.preview">👁 ' + t('Preview') + '</button> <button class="btn" data-act="kpi.print">🖨 ' + t('Print') + '</button>' : '') + '</div>' +
     '<div class="ofbar"><label class="of"><span>' + t('Month') + '</span><input type="month" data-f="kym" value="' + esc(a.month) + '" max="' + curYm() + '"></label>' +
     '<label class="of"><span>' + t('Trade') + '</span><select data-f="ktr"><option value="">' + t(tradeSup() ? 'My trades' : 'All trades') + '</option>' + trs.map(function (x) { return '<option value="' + esc(x) + '"' + (a.trade === x ? ' selected' : '') + '>' + esc(t(x)) + '</option>'; }).join('') + '</select></label>' +
     '<button class="btn sm ghost" data-act="kpi.reload" style="align-self:end">⟳ ' + t('Refresh') + '</button>' + (has('approve') ? '<button class="btn sm ghost" data-act="go" data-n="labor" style="align-self:end">⏱ ' + t('Labor hours to review') + '</button>' : '') + '</div>';
@@ -1555,15 +1633,14 @@ function qrImg(url) { if (!url || !window.qrcode) return ''; try { var q = qrcod
 // Same marks as a printed work order: watermark (or "preliminary" stamp while the month is running) and a footer with the copy number and a check QR.
 function reportMarks(d, pr) {
   var logo = S.settings.logoRight || S.settings.logoLeft, u = S.settings.url || '';
-  var wm = '<div class="wm">' + (d.partial ? '<div class="ws" style="color:#9a5b00;border-color:#9a5b00"><span dir="rtl">تقرير مبدئي – الشهر لم ينتهِ</span><small>PRELIMINARY – MONTH NOT ENDED</small></div>'
-    : logo ? '<img src="' + esc(logo) + '" alt="">' : '<div class="wl">' + esc(S.settings.company || 'H.A CMMS') + '</div>') + '</div>';
-  var qr = qrImg(u && pr.v ? u + (u.indexOf('?') < 0 ? '?' : '&') + 'verify=' + encodeURIComponent(pr.id) + '&v=' + pr.v : ''), by = esc(pr.by || ''), at = esc(fd(pr.at || new Date().toISOString()));
+  var wm = '<div class="wm">' + (d.partial ? '<div class="ws" style="color:#9a5b00;border-color:#9a5b00"><span dir="rtl">تقرير مبدئي – الشهر لم ينتهِ</span><small>PRELIMINARY – MONTH NOT ENDED</small></div>' : '') + '</div>';
+  var qr = qrImg(u && pr.v ? u + (u.indexOf('?') < 0 ? '?' : '&') + 'verify=' + encodeURIComponent(pr.id) + '&v=' + pr.v : '') || (S.pvMode ? QR_PH : ''), by = esc(pr.by || ''), at = esc(fd(pr.at || new Date().toISOString()));
   var foot = '<div class="pfoot" dir="ltr"><div class="sp"><b>' + esc(pr.id) + '</b> · Copy <b>#' + esc(pr.n) + '</b> · Printed by <b>' + by + '</b> · ' + at + (d.partial ? ' · <b>Preliminary</b>' : '') + (qr ? '<br>Scan the QR at the top to check this report in the system.' : '') + '</div>' +
     '<div class="sp" dir="rtl" style="text-align:right">نسخة رقم <b>' + esc(pr.n) + '</b> · طُبع بواسطة <b>' + by + '</b>' + (d.partial ? ' · <b>مبدئي</b>' : '') + (qr ? '<br>امسح الرمز أعلى الورقة للتحقق من التقرير في النظام.' : '') + '</div></div>';
   return { wm: wm, foot: foot, head: pageHead(qr, pr.id, pr.n) };
 }
 var RPT_CSS = '@page{size:A4;margin:10mm}body{margin:0!important}.rp,.rp *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.rp{font:9.5pt/1.35 Arial,Tahoma,sans-serif;color:#000}' +
-  '.rp table{width:100%;border-collapse:collapse;margin:4px 0 8px;page-break-inside:avoid}.rp td,.rp th{border:1px solid #555;padding:3px 6px;text-align:start;vertical-align:top;width:auto}.rp th{background:#DEEBF7;font-weight:700}.rp .num{text-align:center;white-space:nowrap}.rp tr.tot td{font-weight:700;background:#f2f2f2}' +
+  '.rp table{width:100%;border-collapse:collapse;margin:4px 0 8px;page-break-inside:avoid}.rp td,.rp th{border:1px solid #555;padding:3px 6px;text-align:start;vertical-align:top;width:auto}.rp th{background:#DEEBF7;font-weight:700}.rp .num{text-align:center;white-space:nowrap}.rp th.num{white-space:normal}.rp th .o{display:block}.rp .kt{table-layout:fixed}.rp .kt td,.rp .kt th{overflow-wrap:anywhere}.rp tr.tot td{font-weight:700;background:#f2f2f2}' +
   '.rp h3{font-size:10.5pt;margin:10px 0 3px;background:#FFF2CC;border:1.4px solid #000;padding:2px 8px;page-break-after:avoid}.rp .o{font-size:8pt;color:#444;font-weight:400}.rp .hdr td{text-align:center;vertical-align:middle;border:1.6px solid #000}.rp .hdr img{max-height:52px;max-width:110px}' +
   '.rp .kh td{text-align:center;width:25%;padding:5px}.rp .kh b{display:block;font-size:15pt}.rp .kh div{font-size:8.5pt}.rp .kdef{font-size:8pt;color:#333;margin:2px 0}.rp .note{border:1px solid #9a5b00;padding:4px 8px;margin:6px 0}.rp .wm{position:fixed}';
 function printReport(d, w, pr) {
@@ -1575,6 +1652,17 @@ function printReport(d, w, pr) {
 
 /* ---------- actions ---------- */
 var A = {
+  'pv.close': function () { closePreview(); },
+  'team.addNew': function (d, el) { var f = $('#dlg [name=newNames]'); if (!f) return; var cur = splitN(f.value); if (cur.map(normN).indexOf(normN(d.n)) < 0) cur.push(d.n); f.value = cur.join(', '); if (el) el.remove(); if (S.tmUpd) S.tmUpd(); },
+  'order.preview': function (d) {      // no copy number is used and nothing is logged
+    var o = S.ix.orders[d.id]; if (!o || !canPrint()) return;
+    var show = function () { preview(function () { printOrder(S.ix.orders[d.id], null, null); }); };      // no QR needed: a placeholder shows where it goes
+    if (o.lite || !o.log) call('order.get', { id: d.id }).then(function (r) { merge(r); show(); }).catch(function () {}); else show();
+  },
+  'kpi.preview': function () {
+    var a = kpiArgs(), K = S.kpi; if (!K || !K.d || !canPrint()) return;
+    preview(function () { printReport(K.d, null, { id: 'RPT-' + a.month + (a.trade ? ' · ' + t(a.trade) : ''), n: '—', by: S.me.name, at: new Date().toISOString() }); });
+  },
   'kpi.reload': function () { S.kpi = null; kpiLoad(); render(); },
   'kpi.print': function () {
     if (!canPrint()) return;
@@ -1912,20 +2000,22 @@ var A = {
   'order.closeDlg': function (d) {
     var o = S.ix.orders[d.id], L = o.labor || {}, est = L.h != null ? L.h : Math.round(Math.max(0, (Date.now() - new Date(o.startedAt || o.createdAt) - (L.pause || 0) - (L.pauseAt ? Date.now() - L.pauseAt : 0)) / 36e5) * 10) / 10;
     var men = L.n || (o.team || []).length || (o.techs || []).length || 1, occ = o.status === 'Signed' && o.sign && o.sign.by === 'occupant';      // occupant signed: no management signature
-    modal(t(o.status === 'Signed' ? 'Verify and close' : 'Close work order'), '<div class="grid2">' + fld('Labor hours', 'hours', est, { type: 'number', attr: 'min="0" max="2000" step="0.1"' }) + fld('Technicians', 'men', men, { type: 'number', attr: 'min="1" max="50" step="1"' }) + '</div>' +
+    var tm = teamPicker(o);
+    modal(t(o.status === 'Signed' ? 'Verify and close' : 'Close work order'), tm.html + '<div class="grid2">' + fld('Labor hours', 'hours', est, { type: 'number', attr: 'min="0" max="2000" step="0.1"' }) + fld('Technicians', 'men', men, { type: 'number', attr: 'min="1" max="50" step="1"' }) + '</div>' +
       '<p class="muted sm" style="margin-top:-4px">' + t('Worked out from the start of work to the signature, without the time waiting for parts. Correct it if needed.') + '</p>' + fld('Remarks', 'remarks', o.remarks || '', { type: 'area' }) +
       (occ ? '<p class="note sm">' + t('Signed by the occupant') + ': <b>' + esc(o.sign.name || '') + '</b>. ' + t('Check the details and the labor, then verify to close.') + '</p>' : '<div class="sec">' + t('Close Out (management)') + '</div>' + fld('Close-out note (kept in the system)', 'note', '', { type: 'area', rows: 2, req: 1 }) +
       '<div class="f"><span>' + esc(S.me.name) + ' — ' + t('Signature') + '</span><canvas class="sig" id="sigc" width="360" height="150"></canvas><button type="button" class="link" data-act="sigc.clear">' + t('Clear') + '</button></div>'),
       { ok: o.status === 'Signed' ? 'Verify and close' : 'Close', onOk: function (v) {
+        var team = tm.read(v); if (!team) return;
         if (!lg(v)) return;
-        var lx = v.laborOk ? { laborOk: 1, laborNote: v.laborNote } : {};
+        var lx = Object.assign(v.laborOk ? { laborOk: 1, laborNote: v.laborNote } : {}, team);
         if (occ) return run('order.close', Object.assign({ id: d.id, remarks: v.remarks, hours: v.hours, men: v.men }, lx), closeModal);
         if (!String(v.note || '').trim()) return toast(t('Write a close-out note'), 1);
         if (!S.sigcDirty) return toast(t('Sign in the close-out signature box'), 1);
         var img = sigData('sigc'); if (!img) return toast(t('Signature is too large. Clear and sign again.'), 1);
         run('order.close', Object.assign({ id: d.id, remarks: v.remarks, hours: v.hours, men: v.men, note: v.note, img: img }, lx), closeModal);
       } });
-    var lg = laborGuard($('#dlg'));
+    var lg = laborGuard($('#dlg')); tm.init($('#dlg'));
     if (!occ) initPad('sigc', 'sigcDirty');
   },
   'sigc.clear': function () { var c = $('#sigc'); c.getContext('2d').clearRect(0, 0, c.width, c.height); S.sigcDirty = false; },
