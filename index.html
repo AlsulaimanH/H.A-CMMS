@@ -1672,12 +1672,7 @@ function uniBody(d, pr) {
   function of(a, b, p) { return a + ' / ' + b + (p !== undefined ? ' · ' + pctTxt(p) : ''); }
   var v = d.vol, c = d.comp || { n: 0, done: 0, closed: 0 }, sp = d.spr || {};
   var heads = [['Orders received', v.rec], ['Work finished', v.done], ['Completion rate (within the period)', pctTxt(c.donePct)], ['Spare parts requests (SPR)', sp.orders || 0], ['On-time (SLA)', pctTxt(d.sla.all.pct)], ['Avg resolution (h)', numTxt(d.sla.all.res)], ['Backlog at month end', v.backlog], ['Overdue at month end', v.overdue]];
-  // what "the period" means, with its dates
-  var dm = function (ymd, ar) { var a = String(ymd).split('-'); return Number(a[2]) + ' ' + (ar ? MON_AR : MON_EN)[Number(a[1]) - 1] + ' ' + a[0]; };
-  var perAr = '📅 <b>الفترة:</b> من ' + dm(d.from, 1) + ' إلى ' + dm(d.to, 1) + ' — شهر التقرير من أول يوم إلى آخر يوم (بتوقيت السعودية). «داخل الفترة» يعني: الطلبات اللي استلمناها في هذا الشهر وانتهى العمل فيها قبل نهايته.';
-  var perEn = '📅 <b>The period:</b> ' + dm(d.from) + ' to ' + dm(d.to) + ' — the report month, from its first day to its last day (Saudi time). "Within the period" means: orders received in this month whose work was finished before the month ended.';
-  var h = '<div class="note sm" style="border-color:#17453c;background:#eef5f2">' + (pr ? '<div dir="rtl" style="text-align:right">' + perAr + '</div><div dir="ltr" style="text-align:left;margin-top:2px">' + perEn + '</div>' : (S.lang === 'ar' ? perAr : perEn)) + '</div>' +
-    (d.partial ? '<div class="note sm">⏳ ' + t('The month has not ended: the figures are preliminary.') + '</div>' : '') +
+  var h = (d.partial ? '<div class="note sm">⏳ ' + t('The month has not ended: the figures are preliminary.') + '</div>' : '') +
     (pr ? '<table class="kh">' + [heads.slice(0, 4), heads.slice(4)].map(function (r) { return '<tr>' + r.map(function (x) { return '<td><b>' + esc(x[1]) + '</b><div>' + L(x[0]) + '</div></td>'; }).join('') + '</tr>'; }).join('') + '</table>'
       : '<div class="tiles">' + heads.map(function (x, i) { return '<div class="tile' + (i === 7 && x[1] > 0 ? ' alert' : '') + '"><b>' + esc(x[1]) + '</b><span class="muted sm">' + esc(t(x[0])) + '</span></div>'; }).join('') + '</div>');
   h += sec('Volume', kv([['Corrective', v.byType.CM || 0], ['Preventive', v.byType.PM || 0], ['Routine', v.byType.RM || 0], ['Emergency', v.byPrio.Emergency || 0], ['Urgent', v.byPrio.Urgent || 0], ['Normal', v.byPrio.Normal || 0], ['Closed in the month', v.closed], ['Cancelled', v.canc]]));
