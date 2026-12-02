@@ -198,6 +198,8 @@ var AR = {
   'Preview':'معاينة','Preview only: it cannot be printed from here. Use the Print button to print a numbered copy.':'معاينة فقط: ما تنطبع من هنا. للطباعة استخدم زر "طباعة" عشان تطلع نسخة مرقّمة.',
   'Technicians who did the work':'الفنيين اللي نفذوا العمل','Typed on the order':'مكتوب في الطلب','Suggested (ticked below — check them)':'مقترح (محدد تحت — تأكد منه)','Not found in the list':'ما لقيناه في القائمة','New technicians (not in the list)':'فنيين جدد (مو موجودين في القائمة)','Choose the technicians who did the work':'اختر الفنيين اللي نفذوا العمل','Choose the technicians who did the work from the list before closing (typed names are not kept on a closed order)':'اختر الفنيين اللي نفذوا العمل من القائمة قبل الإقفال (الأسماء المكتوبة يدوي ما تنحفظ في الطلب المقفل)','Tick the names in the list above. Type here only someone who is not in the list, one name each, separated by commas.':'حدد الأسماء من القائمة فوق. واكتب هنا بس اللي اسمه مو موجود، كل اسم لحاله وافصل بينهم بفاصلة.',
   'Fix typed technician names':'تصحيح أسماء الفنيين المكتوبة','A technician written in several ways (or two names in one line) shows here more than once.':'الفني المكتوب بأكثر من طريقة (أو اسمين في سطر واحد) يطلع هنا أكثر من مرة.','Names typed by hand in the work team of the orders (old ones too). Link each name once to the right technicians: it is corrected in every order that has it, and next time it is linked by itself.':'أسماء انكتبت باليد في فريق العمل بالطلبات (حتى القديمة). اربط كل اسم مرة وحدة بالفنيين الصح: ينصلح في كل الطلبات اللي فيها هذا الاسم، والمرة الجاية يرتبط لحاله.','No typed names left: every work team is from the list.':'ما بقى أسماء مكتوبة باليد: كل فرق العمل من القائمة.','typed names':'اسم مكتوب','Apply all complete suggestions':'اعتماد كل الاقتراحات الكاملة','Typed name':'الاسم المكتوب','Suggested':'المقترح','Link':'ربط','Link typed name':'ربط الاسم المكتوب','Tick the technicians this name means (one or more). It is corrected in all these orders.':'حدد الفنيين اللي يقصدهم هذا الاسم (واحد أو أكثر). ينصلح في كل هذي الطلبات.','Corrected in':'تم التصحيح في','Link these names to the suggested technicians?':'ربط هذي الأسماء بالفنيين المقترحين؟','Work team corrected':'تصحيح فريق العمل',
+  'Report type':'نوع التقرير','Internal (full)':'داخلي (كامل)','University':'الجامعة','Monthly work orders report':'تقرير أوامر العمل الشهري','Work orders report from the system':'تقرير أوامر عمل صادر من النظام','Completion rate (within the period)':'نسبة الإنجاز (داخل الفترة)','Closed within the period':'المغلق داخل الفترة','Completion and closing within the period':'الإنجاز والإغلاق داخل الفترة','Orders received (not cancelled)':'الطلبات المستلمة (بدون الملغاة)','Work finished within the period':'المنجز داخل الفترة','Completion %':'نسبة الإنجاز %','Closing %':'نسبة الإغلاق %','Requests raised in the month':'الطلبات المرفوعة خلال الشهر','Parts on site':'وصلت القطع للموقع','Still pending':'ما زالت قيد الإجراء','Requests rejected':'طلبات مرفوضة','Cancelled with the order':'أُلغيت مع الطلب','Parts taken from procurement stock':'صُرفت من مخزون المشتريات','Parts requested from the university':'طُلبت من الجامعة','Parts purchased':'تم شراؤها',
+  'Completion rate: orders received in the month (cancelled ones not counted) whose work was finished before the month ended.':'نسبة الإنجاز: الطلبات المستلمة خلال الشهر (بدون الملغاة) اللي انتهى العمل فيها قبل نهاية الشهر.','Closing within the period: the same orders, verified and closed before the month ended.':'الإغلاق داخل الفترة: نفس الطلبات، اللي تم التحقق منها وإغلاقها قبل نهاية الشهر.','Spare parts: requests raised in the month, and where each one stands now.':'قطع الغيار: الطلبات المرفوعة خلال الشهر، ووين وصل كل طلب الحين.',
   'HVAC':'تكييف','Plumbing':'سباكة','Electrical':'كهرباء','Mechanical':'ميكانيكا','Fire Fighting':'مكافحة حريق','Civil':'مدني','General Maintenance':'صيانة عامة'
 };
 
@@ -1602,6 +1604,7 @@ function monthName(ym, both) { var m = Number(String(ym).slice(5, 7)) - 1, y = S
 function pctTxt(v) { return v == null ? '—' : v + '%'; }
 function numTxt(v) { return v == null ? '—' : money(v); }
 function kpiArgs() { return { month: S.f.kym || curYm(), trade: S.f.ktr || '' }; }
+function kpiKind() { return S.f.kkind === 'uni' ? 'uni' : ''; }      // '' internal (full) · 'uni' the university's report
 function kpiLoad() {
   var a = kpiArgs(), k = a.month + '|' + a.trade; if (S.kpiBusy === k) return; S.kpiBusy = k;
   call('report.kpi', a, true).then(function (d) { S.kpiBusy = ''; S.kpi = { k: k, d: d }; render(); })
@@ -1611,21 +1614,20 @@ V.kpi = function () {
   var a = kpiArgs(), k = a.month + '|' + a.trade, K = S.kpi && S.kpi.k === k ? S.kpi : null;
   if (!K && S.kpiBusy !== k) setTimeout(kpiLoad, 0);
   var trs = tradeSup() ? myTrades() : BOOT.trades;
-  var h = '<div class="head"><h2>' + t('Monthly KPI report') + '</h2><span class="sp"></span>' + (K && K.d && canPrint() ? '<button class="btn ghost" data-act="kpi.preview">👁 ' + t('Preview') + '</button> <button class="btn" data-act="kpi.print">🖨 ' + t('Print') + '</button>' : '') + '</div>' +
-    '<div class="ofbar"><label class="of"><span>' + t('Month') + '</span><input type="month" data-f="kym" value="' + esc(a.month) + '" max="' + curYm() + '"></label>' +
+  var kind = kpiKind();
+  var h = '<div class="head"><h2>' + t(kind ? 'Monthly work orders report' : 'Monthly KPI report') + '</h2><span class="sp"></span>' + (K && K.d && canPrint() ? '<button class="btn ghost" data-act="kpi.preview">👁 ' + t('Preview') + '</button> <button class="btn" data-act="kpi.print">🖨 ' + t('Print') + '</button>' : '') + '</div>' +
+    '<div class="ofbar"><label class="of"><span>' + t('Report type') + '</span><select data-f="kkind"><option value="">' + t('Internal (full)') + '</option><option value="uni"' + (kind ? ' selected' : '') + '>' + t('University') + '</option></select></label><label class="of"><span>' + t('Month') + '</span><input type="month" data-f="kym" value="' + esc(a.month) + '" max="' + curYm() + '"></label>' +
     '<label class="of"><span>' + t('Trade') + '</span><select data-f="ktr"><option value="">' + t(tradeSup() ? 'My trades' : 'All trades') + '</option>' + trs.map(function (x) { return '<option value="' + esc(x) + '"' + (a.trade === x ? ' selected' : '') + '>' + esc(t(x)) + '</option>'; }).join('') + '</select></label>' +
     '<button class="btn sm ghost" data-act="kpi.reload" style="align-self:end">⟳ ' + t('Refresh') + '</button>' + (has('approve') ? '<button class="btn sm ghost" data-act="go" data-n="labor" style="align-self:end">⏱ ' + t('Labor hours to review') + '</button>' : '') + '</div>';
   if (!K) return h + '<p class="muted">' + t('Loading…') + '</p>';
   if (K.err) return h + '<p class="bad">' + esc(t(K.err)) + '</p>';
-  return h + kpiBody(K.d, false);
+  return h + kpiBody(K.d, false, kind);
 };
 // The report body, on screen (pr false) or for printing (pr true: labels in both languages).
-function kpiBody(d, pr) {
+function kpiBody(d, pr, kind) {
+  if (kind === 'uni') return uniBody(d, pr);
   function L(en) { var ar = AR[en]; return !pr ? esc(t(en)) : ar ? (S.lang === 'ar' ? esc(ar) + ' <span class="o">' + esc(en) + '</span>' : esc(en) + ' <span class="o">' + esc(ar) + '</span>') : esc(en); }
-  function tbl(head, rows) {
-    return '<table class="' + (pr ? 'kt' : 't') + '">' + (head ? '<tr>' + head.map(function (x, i) { return '<th' + (i ? ' class="num"' : '') + '>' + x + '</th>'; }).join('') + '</tr>' : '') +
-      rows.map(function (r) { var tot = r.tot; return '<tr' + (tot ? ' class="tot"' : '') + '>' + r.map(function (x, i) { return '<td' + (i ? ' class="num"' : '') + '>' + x + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
-  }
+  function tbl(head, rows, txt) { return kTbl(pr, head, rows, txt); }
   function sec(title, body) { return pr ? '<h3>' + L(title) + '</h3>' + body : '<div class="card scroll"><h3>' + esc(t(title)) + '</h3>' + body + '</div>'; }
   function kv(list) { return tbl(null, list.map(function (x) { return [L(x[0]), esc(x[1])]; })); }
   function of(a, b, p) { return a + ' / ' + b + (p !== undefined ? ' · ' + pctTxt(p) : ''); }
@@ -1650,9 +1652,40 @@ function kpiBody(d, pr) {
     d.byTrade.map(function (x) { return [L(x.trade || 'No trade'), x.rec, x.done, pctTxt(x.pct), numTxt(x.res), x.backlog]; })));
   if (d.techs.length && !pr && has('approve')) h += '<p class="sm" style="margin:14px 0 -6px">' + t('A technician written in several ways (or two names in one line) shows here more than once.') + ' <button class="link" data-act="go" data-n="names">' + t('Fix typed technician names') + '</button></p>';
   if (d.techs.length) h += sec('Technicians performance', tbl([L('Technician'), L('Orders finished'), L('On time') + ' %', L('Labor hours')], d.techs.map(function (x) { return [esc(x.name), x.n, pctTxt(x.pct), money(x.h)]; })));
-  if (d.top.length) h += sec('Assets with the most faults', tbl([L('Asset'), L('Location'), L('Corrective orders')], d.top.map(function (x) { return [esc(x.code + (x.name ? ' — ' + x.name : '')), esc(x.path), x.n]; })));
+  if (d.top.length) h += sec('Assets with the most faults', tbl([L('Asset'), L('Location'), L('Corrective orders')], d.top.map(function (x) { return [esc(x.code + (x.name ? ' — ' + x.name : '')), esc(x.path), x.n]; }), [1]));
   h += (pr ? '<h3>' + L('How the figures are worked out') + '</h3>' : '<h3 style="margin-top:14px">' + t('How the figures are worked out') + '</h3>') + '<ul class="kdef">' + ['On time: the work was finished (occupant signature, or closing) by the target time of the order.', 'Response: from creating the order to starting the work. Resolution: from creating the order to finishing the work.',
     'Backlog: orders created before the end of the month whose work was not finished by then.', 'Preventive: orders due in the month (cancelled ones are not counted).', 'Rework: a corrective order on the same asset (or the same location without an asset) within 30 days of an earlier one.', 'Cost: the orders closed in the month.'].map(function (x) { return '<li>' + esc(t(x)) + '</li>'; }).join('') + '</ul>';
+  return h;
+}
+// A report table. Columns after the first are numbers (centred) except those listed in txt (text that wraps).
+function kTbl(pr, head, rows, txt) {
+  txt = txt || []; var cl = function (i) { return i && txt.indexOf(i) < 0 ? ' class="num"' : ''; };
+  return '<table class="' + (pr ? 'kt' : 't') + '">' + (head ? '<tr>' + head.map(function (x, i) { return '<th' + cl(i) + '>' + x + '</th>'; }).join('') + '</tr>' : '') +
+    rows.map(function (r) { return '<tr' + (r.tot ? ' class="tot"' : '') + '>' + r.map(function (x, i) { return '<td' + cl(i) + '>' + x + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
+}
+// The university's report: work orders, trades, completion and closing within the period, spare-parts requests.
+function uniBody(d, pr) {
+  function L(en) { var ar = AR[en]; return !pr ? esc(t(en)) : ar ? (S.lang === 'ar' ? esc(ar) + ' <span class="o">' + esc(en) + '</span>' : esc(en) + ' <span class="o">' + esc(ar) + '</span>') : esc(en); }
+  function sec(title, body) { return pr ? '<h3>' + L(title) + '</h3>' + body : '<div class="card scroll"><h3>' + esc(t(title)) + '</h3>' + body + '</div>'; }
+  function kv(list) { return kTbl(pr, null, list.map(function (x) { return [x[2] ? '&nbsp;&nbsp;&nbsp;↳ ' + esc(x[0]) : L(x[0]), esc(x[1])]; })); }
+  function of(a, b, p) { return a + ' / ' + b + (p !== undefined ? ' · ' + pctTxt(p) : ''); }
+  var v = d.vol, c = d.comp || { n: 0, done: 0, closed: 0 }, sp = d.spr || {};
+  var heads = [['Orders received', v.rec], ['Work finished', v.done], ['Completion rate (within the period)', pctTxt(c.donePct)], ['Closed within the period', pctTxt(c.closedPct)], ['On-time (SLA)', pctTxt(d.sla.all.pct)], ['Backlog at month end', v.backlog], ['Overdue at month end', v.overdue], ['Spare parts requests (SPR)', sp.orders || 0]];
+  var h = (d.partial ? '<div class="note sm">⏳ ' + t('The month has not ended: the figures are preliminary.') + '</div>' : '') +
+    (pr ? '<table class="kh">' + [heads.slice(0, 4), heads.slice(4)].map(function (r) { return '<tr>' + r.map(function (x) { return '<td><b>' + esc(x[1]) + '</b><div>' + L(x[0]) + '</div></td>'; }).join('') + '</tr>'; }).join('') + '</table>'
+      : '<div class="tiles">' + heads.map(function (x, i) { return '<div class="tile' + (i === 6 && x[1] > 0 ? ' alert' : '') + '"><b>' + esc(x[1]) + '</b><span class="muted sm">' + esc(t(x[0])) + '</span></div>'; }).join('') + '</div>');
+  h += sec('Volume', kv([['Corrective', v.byType.CM || 0], ['Preventive', v.byType.PM || 0], ['Routine', v.byType.RM || 0], ['Emergency', v.byPrio.Emergency || 0], ['Urgent', v.byPrio.Urgent || 0], ['Normal', v.byPrio.Normal || 0], ['Closed in the month', v.closed], ['Cancelled', v.canc]]));
+  h += sec('Completion and closing within the period', kv([['Orders received (not cancelled)', c.n], ['Work finished within the period', of(c.done, c.n, c.donePct)], ['Closed within the period', of(c.closed, c.n, c.closedPct)], ['Backlog at month end', v.backlog], ['Overdue at month end', v.overdue]]));
+  if (d.byTrade.length) {
+    var rows = d.byTrade.map(function (x) { return [L(x.trade || 'No trade'), x.rec, x.doneIn || 0, pctTxt(x.donePct), x.closedIn || 0, pctTxt(x.closedPct), x.backlog]; }), tr = [L('Total'), v.rec, c.done, pctTxt(c.donePct), c.closed, pctTxt(c.closedPct), v.backlog]; tr.tot = 1;
+    h += sec('By trade', kTbl(pr, [L('Trade'), L('Received'), L('Finished'), L('Completion %'), L('Closed'), L('Closing %'), L('Backlog')], rows.concat(d.byTrade.length > 1 ? [tr] : [])));
+  }
+  var stg = sp.stages || {}, sl = Object.keys(stg).map(function (k) { return [stLabel(k), stg[k], 1]; });
+  h += sec('Spare parts requests (SPR)', kv([['Requests raised in the month', sp.orders || 0], ['Parts on site', sp.onSite || 0], ['Still pending', sp.pending || 0]].concat(sl).concat([['Requests rejected', sp.rejected || 0], ['Cancelled with the order', sp.cancelled || 0],
+    ['Parts taken from procurement stock', sp.stock || 0], ['Parts requested from the university', sp.uni || 0], ['Parts purchased', sp.purchase || 0], ['Avg time until the parts are on site (days)', numTxt(sp.days)]])));
+  if (d.top.length) h += sec('Assets with the most faults', kTbl(pr, [L('Asset'), L('Location'), L('Corrective orders')], d.top.map(function (x) { return [esc(x.code + (x.name ? ' — ' + x.name : '')), esc(x.path), x.n]; }), [1]));
+  h += (pr ? '<h3>' + L('How the figures are worked out') + '</h3>' : '<h3 style="margin-top:14px">' + t('How the figures are worked out') + '</h3>') + '<ul class="kdef">' + ['Completion rate: orders received in the month (cancelled ones not counted) whose work was finished before the month ended.', 'Closing within the period: the same orders, verified and closed before the month ended.',
+    'On time: the work was finished (occupant signature, or closing) by the target time of the order.', 'Backlog: orders created before the end of the month whose work was not finished by then.', 'Spare parts: requests raised in the month, and where each one stands now.'].map(function (x) { return '<li>' + esc(t(x)) + '</li>'; }).join('') + '</ul>';
   return h;
 }
 function qrImg(url) { if (!url || !window.qrcode) return ''; try { var q = qrcode(0, 'M'); q.addData(url); q.make(); return '<img src="' + q.createDataURL(4, 0) + '" alt="">'; } catch (e) { return ''; } }
@@ -1669,11 +1702,11 @@ var RPT_CSS = '@page{size:A4;margin:10mm}body{margin:0!important}.rp,.rp *{-webk
   '.rp table{width:100%;border-collapse:collapse;margin:4px 0 8px;page-break-inside:avoid}.rp td,.rp th{border:1px solid #555;padding:3px 6px;text-align:start;vertical-align:top;width:auto}.rp th{background:#DEEBF7;font-weight:700}.rp .num{text-align:center;white-space:nowrap}.rp th.num{white-space:normal}.rp th .o{display:block}.rp .kt{table-layout:fixed}.rp .kt td,.rp .kt th{overflow-wrap:anywhere}.rp tr.tot td{font-weight:700;background:#f2f2f2}' +
   '.rp h3{font-size:10.5pt;margin:10px 0 3px;background:#FFF2CC;border:1.4px solid #000;padding:2px 8px;page-break-after:avoid}.rp .o{font-size:8pt;color:#444;font-weight:400}.rp .hdr td{text-align:center;vertical-align:middle;border:1.6px solid #000}.rp .hdr img{max-height:52px;max-width:110px}' +
   '.rp .kh td{text-align:center;width:25%;padding:5px}.rp .kh b{display:block;font-size:15pt}.rp .kh div{font-size:8.5pt}.rp .kdef{font-size:8pt;color:#333;margin:2px 0}.rp .note{border:1px solid #9a5b00;padding:4px 8px;margin:6px 0}.rp .wm{position:fixed}';
-function printReport(d, w, pr) {
+function printReport(d, w, pr, kind) {
   var st = S.settings, logo = function (src, alt) { return src ? '<img src="' + esc(src) + '" alt="">' : '<b>' + esc(alt || '') + '</b>'; }, mk = reportMarks(d, pr);
-  var hdr = '<table class="hdr"><tr><td style="width:18%">' + logo(st.logoLeft, '') + '</td><td><div style="font-size:14pt;font-weight:700">Monthly KPI Report · تقرير مؤشرات الأداء الشهري</div><div>' + esc(st.company || '') + (st.client ? ' · ' + esc(st.client) : '') + '</div></td><td style="width:18%">' + logo(st.logoRight, st.company) + '</td></tr></table>';
+  var hdr = '<table class="hdr"><tr><td style="width:18%">' + logo(st.logoLeft, '') + '</td><td><div style="font-size:14pt;font-weight:700">' + (kind === 'uni' ? 'Monthly Work Orders Report · تقرير أوامر العمل الشهري' : 'Monthly KPI Report · تقرير مؤشرات الأداء الشهري') + '</div><div>' + esc(st.company || '') + (st.client ? ' · ' + esc(st.client) : '') + '</div></td><td style="width:18%">' + logo(st.logoRight, st.company) + '</td></tr></table>';
   var info = '<table><tr><th>Report No. · رقم التقرير</th><th>Month · الشهر</th><th>Period · الفترة</th><th>Trade · التخصص</th><th>Generated · الإعداد</th></tr><tr><td dir="ltr">' + esc(pr.id) + '</td><td>' + esc(monthName(d.ym, true)) + '</td><td dir="ltr">' + esc(d.from + ' → ' + d.to) + '</td><td>' + esc(d.trade ? d.trade + ' · ' + (AR[d.trade] || '') : 'All trades · كل التخصصات') + '</td><td dir="ltr">' + esc(fd(d.generated)) + '</td></tr></table>';
-  printDoc(pr.id, '<style>' + MARK_CSS + RPT_CSS + '</style><div class="pwrap rp">' + onEveryPage(mk.head, hdr + info + kpiBody(d, true) + mk.foot) + mk.wm + '</div>', false, w);
+  printDoc(pr.id, '<style>' + MARK_CSS + RPT_CSS + '</style><div class="pwrap rp">' + onEveryPage(mk.head, hdr + info + kpiBody(d, true, kind) + mk.foot) + mk.wm + '</div>', false, w);
 }
 
 /* ---------- actions ---------- */
@@ -1711,13 +1744,13 @@ var A = {
   },
   'kpi.preview': function () {
     var a = kpiArgs(), K = S.kpi; if (!K || !K.d || !canPrint()) return;
-    preview(function () { printReport(K.d, null, { id: 'RPT-' + a.month + (a.trade ? ' · ' + t(a.trade) : ''), n: '—', by: S.me.name, at: new Date().toISOString() }); });
+    preview(function () { printReport(K.d, null, { id: (kpiKind() ? 'RPU-' : 'RPT-') + a.month + (a.trade ? ' · ' + t(a.trade) : ''), n: '—', by: S.me.name, at: new Date().toISOString() }, kpiKind()); });
   },
   'kpi.reload': function () { S.kpi = null; kpiLoad(); render(); },
   'kpi.print': function () {
     if (!canPrint()) return;
-    var w = printWin(), a = kpiArgs();
-    call('report.print', a).then(function (r) { S.kpi = { k: a.month + '|' + a.trade, d: r.kpi }; render(); withQr(function () { printReport(r.kpi, w, r.print); }); }).catch(function () { if (w) try { w.close(); } catch (e) {} });
+    var w = printWin(), a = kpiArgs(), kind = kpiKind();
+    call('report.print', Object.assign({ kind: kind }, a)).then(function (r) { S.kpi = { k: a.month + '|' + a.trade, d: r.kpi }; render(); withQr(function () { printReport(r.kpi, w, r.print, kind); }); }).catch(function () { if (w) try { w.close(); } catch (e) {} });
   },
   'go': function (d) { if (S.modal) closeModal(); if (d.st) S.f.st = d.st; S.f.q = ''; go(d.n, d.id); },
   'filter': function (d) { S.f.st = d.st; S.f.limit = 100; render(); },
@@ -2459,9 +2492,9 @@ function vVerify() {
   if (!d) return h + '<p class="muted">' + t('Loading…') + '</p></div>';
   if (d.kind === 'report') {      // a printed KPI report: the figures recorded when it was printed
     var s = d.s || {}, rr = function (k, v) { return '<tr><th style="text-align:start;padding:6px 10px 6px 0;color:#66736d;font-weight:500;width:50%">' + t(k) + '</th><td style="padding:6px 0">' + v + '</td></tr>'; }, dd = function (x) { return '<bdi dir="ltr" style="white-space:nowrap">' + esc(fd(x)) + '</bdi>'; };
-    return h + '<div class="card" style="padding:18px"><div class="muted sm">' + esc(d.company || '') + '</div><h2 style="margin:4px 0 2px">✅ ' + t('KPI report from the system') + '</h2><p class="muted sm" style="margin:0 0 12px">' + t('These are the figures recorded when the report was printed. Compare them with the paper.') + '</p>' +
+    return h + '<div class="card" style="padding:18px"><div class="muted sm">' + esc(d.company || '') + '</div><h2 style="margin:4px 0 2px">✅ ' + t(d.rk === 'uni' ? 'Work orders report from the system' : 'KPI report from the system') + '</h2><p class="muted sm" style="margin:0 0 12px">' + t('These are the figures recorded when the report was printed. Compare them with the paper.') + '</p>' +
       '<div style="font-size:20px;font-weight:700;margin-bottom:8px" dir="ltr">' + esc(d.id) + '</div><table style="width:100%;border-collapse:collapse">' + rr('Month', esc(monthName(d.ym))) + rr('Trade', esc(d.trade ? t(d.trade) : t('All trades'))) +
-      (d.partial ? rr('Status', '<b class="warn">' + t('Preliminary — the month had not ended') + '</b>') : '') + rr('Orders received', esc(s.rec)) + rr('Work finished', esc(s.done)) + rr('On-time (SLA)', esc(pctTxt(s.sla))) + rr('Backlog at month end', esc(s.backlog)) + rr('Overdue at month end', esc(s.overdue)) + rr('PM compliance', esc(pctTxt(s.pm))) + rr('Rework rate', esc(pctTxt(s.rework))) +
+      (d.partial ? rr('Status', '<b class="warn">' + t('Preliminary — the month had not ended') + '</b>') : '') + rr('Orders received', esc(s.rec)) + rr('Work finished', esc(s.done)) + rr('On-time (SLA)', esc(pctTxt(s.sla))) + rr('Backlog at month end', esc(s.backlog)) + rr('Overdue at month end', esc(s.overdue)) + (d.rk === 'uni' ? rr('Completion rate (within the period)', esc(pctTxt(s.donePct))) + rr('Closed within the period', esc(pctTxt(s.closedPct))) + rr('Spare parts requests (SPR)', esc(s.spr == null ? '—' : s.spr)) : rr('PM compliance', esc(pctTxt(s.pm))) + rr('Rework rate', esc(pctTxt(s.rework)))) +
       rr('Printed copies', esc(String(d.prints || 0)) + (d.lastPrint ? ' · ' + t('last') + ': ' + dd(d.lastPrint.at) + ' · ' + esc(d.lastPrint.by) : '')) + '</table><p class="muted sm" style="margin:12px 0 0">' + t('Checked at') + ' ' + dd(d.now) + '</p></div></div>';
   }
   var col = d.status === 'Closed' ? 'ok' : d.status === 'Cancelled' || d.status === 'Deleted' ? 'bad' : 'warn';
