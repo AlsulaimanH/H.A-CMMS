@@ -203,6 +203,7 @@ var AR = {
   'Completion within the period':'الإنجاز داخل الفترة','Not finished by the end of the period':'لم ينتهِ العمل فيها حتى نهاية الفترة','Finished within the period':'المنجز داخل الفترة','The period: the report month, from its first day to its last day (Saudi time).':'الفترة: شهر التقرير من أول يوم إلى آخر يوم (بتوقيت السعودية).','Completion rate: orders received in the month (cancelled ones not counted) whose work was finished (occupant signature or closing) before the month ended.':'نسبة الإنجاز: الطلبات المستلمة خلال الشهر (بدون الملغاة) اللي انتهى العمل فيها (بتوقيع الساكن أو الإقفال) قبل نهاية الشهر.',
   'Late':'متأخر',
   'Cost':'التكلفة','Finished in the month':'المنجز خلال الشهر',
+  'No internet: this is the copy saved on this phone. Record the work and take the signature; it is sent by itself when the internet is back.':'بدون إنترنت: هذي النسخة المحفوظة على الجوال. سجّل الشغل وخذ توقيع الساكن، وينرسل لحاله لما يرجع النت.','No internet, and this order is not saved on this phone yet. Open it once while connected (or open the trades board while connected), then it works without internet.':'ما فيه إنترنت، وهذا الطلب مو محفوظ على الجوال. افتحه مرة وأنت متصل (أو افتح لوحة الفنيين وأنت متصل)، وبعدها يشتغل بدون إنترنت.','No internet: this is the last list saved on this phone. Orders saved on it open and can be signed; they are sent when the internet is back.':'بدون إنترنت: هذي آخر قائمة محفوظة على الجوال. الطلبات المحفوظة تنفتح وتنوقّع، وتنرسل لما يرجع النت.','No internet. Connect once to open the board; after that it works without internet.':'ما فيه إنترنت. اتصل مرة وحدة عشان تفتح اللوحة، وبعدها تشتغل بدون إنترنت.','Too many wrong attempts on this phone. Try again in an hour.':'محاولات خاطئة كثيرة من هذا الجوال. حاول بعد ساعة.','This browser cannot install the app.':'هذا المتصفح ما يقدر يثبّت التطبيق.','Continue in the browser (works only with internet)':'كمّل من المتصفح (يشتغل بالإنترنت فقط)',
   'HVAC':'تكييف','Plumbing':'سباكة','Electrical':'كهرباء','Mechanical':'ميكانيكا','Fire Fighting':'مكافحة حريق','Civil':'مدني','General Maintenance':'صيانة عامة'
 };
 
@@ -1252,9 +1253,24 @@ function signoffVals(v, ack) {
   }
   return d;
 }
+// ---- orders kept on the phone for working without internet (opened once online, or prefetched by the trades board)
+function pubCacheSave(v, tok) {
+  if (!v || !v.id) return; var c = {}; for (var k in v) c[k] = v[k];
+  if (c.people) { ls('cmms_pubshared', JSON.stringify({ people: c.people, store: c.store, workers: c.workers })); delete c.people; delete c.store; delete c.workers; }
+  try { localStorage.setItem('cmms_pub_' + v.id, JSON.stringify({ t: tok, at: Date.now(), v: c })); } catch (e) { pubCacheTrim(); }
+}
+function pubCache(id, tok) {
+  try { var x = JSON.parse(ls('cmms_pub_' + id) || 'null'); if (!x || x.t !== tok) return null; var v = x.v, sh = JSON.parse(ls('cmms_pubshared') || '{}') || {};
+    if (v.open !== false && !v.people) { v.people = sh.people || []; v.store = sh.store || []; v.workers = sh.workers || []; } v.savedAt = x.at; return v; } catch (e) { return null; }
+}
+function pubCacheTrim(keep) {      // drops saved orders that are no longer on the board, or older than 30 days
+  try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('cmms_pub_') !== 0) return; var id = k.slice(9), x = JSON.parse(localStorage.getItem(k) || '{}');
+    if ((keep && keep.indexOf(id) < 0) || !x.at || Date.now() - x.at > 30 * 864e5) localStorage.removeItem(k); }); } catch (e) {}
+}
 function vSign() {
   var p = S.pubData, h = '<div class="login" style="max-width:640px"><div class="card">';
   if (S.pubErr) return h + '<p class="bad">' + esc(t(S.pubErr)) + '</p></div></div>';
+  if (p && S.pubOffline && navigator.onLine === false) h += '<div class="note sm" style="border-color:#9a5b00;background:#fff8e1">📴 ' + t('No internet: this is the copy saved on this phone. Record the work and take the signature; it is sent by itself when the internet is back.') + '</div>';
   if (!p) return h + '<p class="muted">' + t('Loading…') + '</p></div></div>';
   h += '<p class="muted sm">' + esc(p.company) + '</p><div class="r1"><h2>' + esc(p.id) + '</h2> ' + badge(p.status) + '</div><dl class="facts" style="margin:10px 0">' +
     '<dt>' + t('Description') + '</dt><dd>' + esc(p.desc) + '</dd><dt>' + t('Location') + '</dt><dd>' + esc(p.path) + '</dd>' + (p.asset ? '<dt>' + t('Asset') + '</dt><dd>' + esc(p.asset) + '</dd>' : '') +
@@ -1831,6 +1847,7 @@ var A = {
     }).catch(function () {});
   },
   'board.pick': function () { S.boardPick = 1; render(); },
+  'inst.skip': function () { ls('cmms_noinst_' + BOOT.board, '1'); S.instGate = false; var pin = ls('cmms_board_' + BOOT.board); if (pin) boardLoad(pin); else render(); },
   'inst.go': function () { var e = S.bip; if (!e) return; S.bip = null; e.prompt(); (e.userChoice || Promise.resolve({})).then(function (c) { if (c && c.outcome === 'accepted') S.installed = 1; render(); }); },
   'inst.copy': function () { var u = location.href; try { if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { toast(t('Copied'), 0, 1); }, function () { prompt('', u); }); else prompt('', u); } catch (e) { prompt('', u); } },
   'board.exit': function () { ls('cmms_board_' + BOOT.board, null); S.boardData = null; render(); },
@@ -2307,7 +2324,7 @@ document.addEventListener('submit', function (e) {
     run('order.note', { id: f.dataset.id, note: nt }, null, function (o, at) { o.log = o.log || []; o.log.push({ ev: 'Note', note: nt, by: S.me.name, at: at }); });
   }
   else if (f.id === 'fbname') { var nm = String(v.name || '').trim(); if (nm.length < 3) return toast(t('Write your full name'), 1);
-    call('pub.boardName', { k: BOOT.board, pin: ls('cmms_board_' + BOOT.board), name: nm }).then(function (r) { ls('cmms_board_me_' + BOOT.board, JSON.stringify({ id: '', name: nm, rid: r.rid })); call('pub.boardMe', { k: BOOT.board, pin: ls('cmms_board_' + BOOT.board), dev: devId(), id: '', name: nm }, true).catch(function () {}); S.boardPick = 0; S.boardNameMsg = ''; render(); window.scrollTo(0, 0); }).catch(function () {}); }
+    call('pub.boardName', { k: BOOT.board, pin: ls('cmms_board_' + BOOT.board), dev: devId(), name: nm }).then(function (r) { ls('cmms_board_me_' + BOOT.board, JSON.stringify({ id: '', name: nm, rid: r.rid })); call('pub.boardMe', { k: BOOT.board, pin: ls('cmms_board_' + BOOT.board), dev: devId(), id: '', name: nm }, true).catch(function () {}); S.boardPick = 0; S.boardNameMsg = ''; render(); window.scrollTo(0, 0); }).catch(function () {}); }
   else if (f.id === 'fboard') { var pn = String(v.pin || '').trim(); if (!/^\d{4}$/.test(pn)) { S.boardErr = 'Enter the 4-digit code from your supervisor'; return render(); } boardLoad(pn); }
   else if (f.id === 'fsign') {
     var d = signoffVals(v, S.pubData.ack); if (!d) return;
@@ -2385,21 +2402,49 @@ function boardLoad(pin, quiet) {
   if (!quiet) { S.boardBusy = 1; render(); }
   var me = boardMe();
   call('pub.board', { k: BOOT.board, pin: pin, rid: me && me.rid || '', dev: devId() }, true).then(function (d) {
-    S.boardBusy = 0; S.boardErr = ''; S.boardData = d; ls('cmms_board_' + BOOT.board, pin);
+    S.boardBusy = 0; S.boardErr = ''; S.boardData = d; S.boardOff = 0; ls('cmms_board_' + BOOT.board, pin);
+    try { ls('cmms_boardc_' + BOOT.board, JSON.stringify(d)); } catch (e) {} boardPack(pin, d);
     if (me && me.name && !d.registered && !d.locked) call('pub.boardMe', { k: BOOT.board, pin: pin, dev: devId(), id: me.id || '', name: me.name }, true).catch(function () {});      // a phone that chose its name before phones were registered
     if (d.req && me && me.rid === d.req.id) {      // the engineer resolved the typed name
       if (d.req.status === 'done') { ls('cmms_board_me_' + BOOT.board, JSON.stringify({ id: d.req.to, name: d.req.toName })); call('pub.boardMe', { k: BOOT.board, pin: pin, dev: devId(), id: d.req.to, name: d.req.toName }, true).catch(function () {}); toast(t('Your name was added by the engineer') + ': ' + d.req.toName, 0, 1); }
       else if (d.req.status === 'rejected') { ls('cmms_board_me_' + BOOT.board, null); S.boardNameMsg = 'The engineer did not accept the name. Choose your name from the list.'; }
     }
     render(); })
-    .catch(function (r) { S.boardBusy = 0; S.boardData = null; ls('cmms_board_' + BOOT.board, null); S.boardErr = (r && r.error) || 'This board is not valid. Ask your supervisor for the new code.'; render(); });
+    .catch(function (r) {
+      S.boardBusy = 0;
+      if (!(r && r.error)) {      // no internet / no answer: keep the PIN and show the list saved on this phone
+        var c = null; try { c = JSON.parse(ls('cmms_boardc_' + BOOT.board) || 'null'); } catch (e) {}
+        if (c && !S.boardData) { S.boardData = c; S.boardOff = 1; } else if (S.boardData) S.boardOff = 1;
+        if (!S.boardData) S.boardErr = 'No internet. Connect once to open the board; after that it works without internet.';
+        return render();
+      }
+      if (/Wrong PIN|not valid|locked/i.test(r.error)) { ls('cmms_board_' + BOOT.board, null); ls('cmms_boardc_' + BOOT.board, null); S.boardData = null; }
+      S.boardErr = r.error; if (!quiet || !S.boardData) render();
+    });
+}
+// Saves on the phone everything needed to open and sign each order of the board without internet (when the list changed, or every 15 minutes).
+function boardPack(pin, d) {
+  var ids = d.items.map(function (x) { return x.id; }).sort().join(','), last = {}; try { last = JSON.parse(ls('cmms_boardp_' + BOOT.board) || '{}') || {}; } catch (e) {}
+  if (last.ids === ids && Date.now() - (last.at || 0) < 15 * 6e4) return;
+  call('pub.boardPack', { k: BOOT.board, pin: pin, dev: devId() }, true).then(function (r) {
+    ls('cmms_pubshared', JSON.stringify(r.shared));
+    r.views.forEach(function (v) { var tok = v.t; delete v.t; try { localStorage.setItem('cmms_pub_' + v.id, JSON.stringify({ t: tok, at: Date.now(), v: v })); } catch (e) {} });
+    pubCacheTrim(r.views.map(function (v) { return v.id; }).concat(outbox().map(function (x) { return x.payload.id; })));
+    ls('cmms_boardp_' + BOOT.board, JSON.stringify({ ids: ids, at: Date.now() }));
+  }).catch(function () {});
 }
 // The technician chosen on the trade board is ticked in the team on the signature page (he can untick it).
 function meIn(list, worker) { var l = (list || []).slice(), me = BOOT.me || ''; if (me && /^W\d/.test(me) === worker && l.indexOf(me) < 0) l.push(me); return l; }
 /* ---- the trade board must be used from the app installed on the phone (GitHub copy, phones only) ---- */
 function isStandalone() { try { if (window.matchMedia && ['standalone', 'fullscreen', 'minimal-ui'].some(function (m) { return matchMedia('(display-mode: ' + m + ')').matches; })) return true; } catch (e) {} return navigator.standalone === true; }
 function phoneOs() { var u = navigator.userAgent || ''; if (/iPhone|iPad|iPod/i.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios'; return /Android/i.test(u) ? 'android' : ''; }
-function needInstall() { return STATIC && !!phoneOs() && !isStandalone(); }
+function needInstall() { return STATIC && !!phoneOs() && !isStandalone() && ls('cmms_noinst_' + BOOT.board) !== '1'; }
+function cantInstall() {      // in-app browsers (WhatsApp, Snapchat…), other iPhone browsers, or an Android browser that offered no install after a few seconds
+  var u = navigator.userAgent || '';
+  if (/FBAN|FBAV|Instagram|Line\/|Snapchat|WhatsApp|GSA\/|MicroMessenger|TikTok/i.test(u)) return true;
+  if (phoneOs() === 'ios') return /CriOS|FxiOS|EdgiOS|OPiOS/i.test(u) && !/OS (1[7-9]|[2-9]\d)_/.test(u);
+  return phoneOs() === 'android' && !S.bip && S.instWaited;
+}
 if (window.addEventListener) {
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); S.bip = e; if (S.instGate) render(); });      // Android: our own "Install" button
   window.addEventListener('appinstalled', function () { S.installed = 1; S.bip = null; if (S.instGate) render(); });
@@ -2417,7 +2462,8 @@ function vInstall() {
   h += '<div class="sec" style="margin-top:14px">' + t('Steps') + '</div><ol class="isteps">' + steps.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' +
     (os === 'android' ? '<p class="muted sm">' + t('Samsung Internet: menu ≡ › "Add page to" › "Home screen".') + '</p>' : '') +
     '<div class="acts" style="margin-top:4px"><button type="button" class="btn ghost sm" data-act="inst.copy">🔗 ' + t('Copy link') + '</button></div>' +
-    '<p class="muted sm" style="margin-top:12px">' + t('Already installed? Open it from your home screen. If your supervisor changed the board code, delete the old icon and install again from the new QR.') + '</p><p class="muted sm" style="margin:0">' + t('Problem installing? Ask your supervisor.') + '</p>';
+    '<p class="muted sm" style="margin-top:12px">' + t('Already installed? Open it from your home screen. If your supervisor changed the board code, delete the old icon and install again from the new QR.') + '</p><p class="muted sm" style="margin:0">' + t('Problem installing? Ask your supervisor.') + '</p>' +
+    (cantInstall() ? '<div class="note sm" style="margin-top:12px">' + t('This browser cannot install the app.') + ' <button type="button" class="link" data-act="inst.skip">' + t('Continue in the browser (works only with internet)') + '</button></div>' : '') + '<p style="display:none">' + '</p>';
   return h + '</div></div>';
 }
 function vBoard() {
@@ -2435,12 +2481,13 @@ function vBoard() {
   ready = ready.filter(function (o) { return mineL.indexOf(o) < 0; });
   var signed = list.filter(function (o) { return o.status === 'Signed'; }), parts = list.filter(function (o) { return o.status.indexOf('SPR') === 0; });
   function row(o, faded) {
-    var u = urgency(o), href = d.url + (d.url.indexOf('?') < 0 ? '?' : '&') + 'wo=' + encodeURIComponent(o.id) + '&t=' + encodeURIComponent(o.t) + '&via=board' + (me.id ? '&me=' + encodeURIComponent(me.id) : '&other=' + encodeURIComponent(me.name));
+    var base = STATIC ? location.origin + location.pathname : d.url, u = urgency(o), href = base + (base.indexOf('?') < 0 ? '?' : '&') + 'wo=' + encodeURIComponent(o.id) + '&t=' + encodeURIComponent(o.t) + '&via=board' + (me.id ? '&me=' + encodeURIComponent(me.id) : '&other=' + encodeURIComponent(me.name));
     return '<a class="row' + (u.hot && !faded ? ' hot' : '') + '" href="' + esc(href) + '" target="_top" style="display:block;text-decoration:none;color:inherit' + (faded ? ';opacity:.55' : '') + '"><div class="r1">' +
       (faded ? '' : '<span class="sla ' + u.cls + '">' + (u.hot ? '🔴 ' : '') + esc(u.tag) + '</span> ') + (o.priority !== 'Normal' ? '<span class="badge ' + (o.priority === 'Emergency' ? 'p-em' : 'p-ur') + '">' + t(o.priority) + '</span> ' : '') +
       '<b>' + esc(o.id) + '</b> ' + badge(o.status) + ' ' + (o.appt && !apptToday(o) && !apptMissed(o) ? apptBadge(o) : '') + '</div><div class="r2">' + esc(o.desc) + '</div><div class="r3 muted">' + esc(o.unit) + ' · ' +
       (o.techs.length ? '👷 ' + esc(o.techs.join('، ')) : '<b class="bad">' + t('Not assigned') + '</b>') + '</div></a>';
   }
+  if (S.boardOff) h += '<div class="note sm" style="border-color:#9a5b00;background:#fff8e1">📴 ' + t('No internet: this is the last list saved on this phone. Orders saved on it open and can be signed; they are sent when the internet is back.') + '</div>';
   h += lang + '<div class="head"><div><div class="muted sm">' + esc(d.company) + '</div><h2 style="margin:2px 0">' + t('Technicians board') + ' · ' + esc(t(d.trade)) + '</h2></div><span class="sp"></span><button class="btn sm ghost" data-act="board.refresh">⟳ ' + t('Refresh') + '</button></div>' +
     '<div class="note" style="display:flex;align-items:center;gap:8px">👷 ' + t('Hello') + ' <b>' + esc(me.name) + '</b>' + (me.id ? '' : ' <span class="muted sm">(' + t('waiting for the engineer to add your name') + ')</span>') + '<span class="sp"></span><button type="button" class="link sm" data-act="board.pick">' + t('Not you? Change') + '</button></div>' +
     '<p class="muted sm">' + t('Tap an order to open its page: your name is already chosen, record the parts and take the occupant\'s signature.') + '</p>' +
@@ -2542,7 +2589,7 @@ function startApp() {
   if (!STATIC && newHome() && !(BOOT.wo && BOOT.t) && !(BOOT.book && BOOT.b)) { S.moved = true; render(); return; }      // the system lives on its own page now (GitHub): the old link points there; signature and booking links already sent still work here
   if (BOOT.board) {      // a trade board (QR on the technicians' room wall): PIN, then the trade's open orders
     S.pubBoard = true; S.lang = ls('cmms_lang') || 'ar';
-    if (needInstall()) { S.instGate = true; render(); return; }      // opened in the phone's browser: install the app first, with the steps
+    if (needInstall()) { S.instGate = true; render(); setTimeout(function () { S.instWaited = 1; if (S.instGate) render(); }, 6000); return; }      // opened in the phone's browser: install the app first, with the steps
     var pin = ls('cmms_board_' + BOOT.board); if (pin) boardLoad(pin); else render();
     setInterval(function () { if (S.boardData && !document.hidden) boardLoad(ls('cmms_board_' + BOOT.board), true); }, 60000);
     return;
@@ -2554,7 +2601,14 @@ function startApp() {
   }
   if (BOOT.wo && BOOT.t) {
     S.pub = true; render();
-    call('pub.get', { id: BOOT.wo, t: BOOT.t }, true).then(function (d) { S.pubData = d; render(); }).catch(function (r) { S.pubErr = (r && r.error) || 'This link is not valid'; render(); });
+    var cached = pubCache(BOOT.wo, BOOT.t);
+    if (cached) { S.pubData = cached; S.pubOffline = 1; render(); }      // shown at once; replaced by the live copy when the internet answers
+    call('pub.get', { id: BOOT.wo, t: BOOT.t }, true).then(function (d) { S.pubData = d; S.pubOffline = 0; pubCacheSave(d, BOOT.t); render(); })
+      .catch(function (r) {
+        if (r && r.error) { S.pubErr = r.error; S.pubData = null; ls('cmms_pub_' + BOOT.wo, null); }      // the server answered: the link is not valid (any more)
+        else if (!cached) S.pubErr = 'No internet, and this order is not saved on this phone yet. Open it once while connected (or open the trades board while connected), then it works without internet.';
+        render();
+      });
     return;
   }
   if (BOOT.site && !BOOT.a && !inSite()) { S.moved = true; render(); return; }    // old link: point to the site
@@ -2590,7 +2644,9 @@ function staticStart() {
   cmmsPost({ action: 'cfg' }).then(function (r) { if (!r || !r.ok || !r.data) throw 0; keep(r.data); startApp(); })
     .catch(function () { msg('تعذّر الاتصال بالخادم. تأكد من الإنترنت.', 'Cannot reach the server. Check the internet.', true); });
 }
+if (STATIC && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {} }
 if (STATIC) staticStart(); else startApp();
+setTimeout(function () { if (outbox().length && navigator.onLine !== false) flushOutbox(); }, 3000);      // signatures saved earlier without internet: sent as soon as the page opens online
 </script>
 </body>
 </html>
