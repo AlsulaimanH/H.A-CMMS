@@ -204,6 +204,7 @@ var AR = {
   'Late':'متأخر',
   'Cost':'التكلفة','Finished in the month':'المنجز خلال الشهر',
   'No internet: this is the copy saved on this phone. Record the work and take the signature; it is sent by itself when the internet is back.':'بدون إنترنت: هذي النسخة المحفوظة على الجوال. سجّل الشغل وخذ توقيع الساكن، وينرسل لحاله لما يرجع النت.','No internet, and this order is not saved on this phone yet. Open it once while connected (or open the trades board while connected), then it works without internet.':'ما فيه إنترنت، وهذا الطلب مو محفوظ على الجوال. افتحه مرة وأنت متصل (أو افتح لوحة الفنيين وأنت متصل)، وبعدها يشتغل بدون إنترنت.','No internet: this is the last list saved on this phone. Orders saved on it open and can be signed; they are sent when the internet is back.':'بدون إنترنت: هذي آخر قائمة محفوظة على الجوال. الطلبات المحفوظة تنفتح وتنوقّع، وتنرسل لما يرجع النت.','No internet. Connect once to open the board; after that it works without internet.':'ما فيه إنترنت. اتصل مرة وحدة عشان تفتح اللوحة، وبعدها تشتغل بدون إنترنت.','Too many wrong attempts on this phone. Try again in an hour.':'محاولات خاطئة كثيرة من هذا الجوال. حاول بعد ساعة.','This browser cannot install the app.':'هذا المتصفح ما يقدر يثبّت التطبيق.','Continue in the browser (works only with internet)':'كمّل من المتصفح (يشتغل بالإنترنت فقط)',
+  'Change your temporary password first':'غيّر كلمة المرور المؤقتة أول','Enter the code of this board':'اكتب رمز لوحة هذا التخصص',
   'HVAC':'تكييف','Plumbing':'سباكة','Electrical':'كهرباء','Mechanical':'ميكانيكا','Fire Fighting':'مكافحة حريق','Civil':'مدني','General Maintenance':'صيانة عامة'
 };
 
@@ -2325,7 +2326,7 @@ document.addEventListener('submit', function (e) {
   }
   else if (f.id === 'fbname') { var nm = String(v.name || '').trim(); if (nm.length < 3) return toast(t('Write your full name'), 1);
     call('pub.boardName', { k: BOOT.board, pin: ls('cmms_board_' + BOOT.board), dev: devId(), name: nm }).then(function (r) { ls('cmms_board_me_' + BOOT.board, JSON.stringify({ id: '', name: nm, rid: r.rid })); call('pub.boardMe', { k: BOOT.board, pin: ls('cmms_board_' + BOOT.board), dev: devId(), id: '', name: nm }, true).catch(function () {}); S.boardPick = 0; S.boardNameMsg = ''; render(); window.scrollTo(0, 0); }).catch(function () {}); }
-  else if (f.id === 'fboard') { var pn = String(v.pin || '').trim(); if (!/^\d{4}$/.test(pn)) { S.boardErr = 'Enter the 4-digit code from your supervisor'; return render(); } boardLoad(pn); }
+  else if (f.id === 'fboard') { var pn = digits(v.pin); if (!/^\d{4}$/.test(pn)) { S.boardErr = 'Enter the 4-digit code from your supervisor'; return render(); } boardLoad(pn); }
   else if (f.id === 'fsign') {
     var d = signoffVals(v, S.pubData.ack); if (!d) return;
     d.id = BOOT.wo; d.t = BOOT.t; if (BOOT.via) d.via = BOOT.via;
@@ -2396,6 +2397,7 @@ function inSite() {
   return true;
 }
 // This browser's id for the trade boards (a random value kept on the phone)
+function digits(v) { return String(v == null ? '' : v).replace(/[\u0660-\u0669]/g, function (c) { return c.charCodeAt(0) - 0x660; }).replace(/[\u06F0-\u06F9]/g, function (c) { return c.charCodeAt(0) - 0x6F0; }).replace(/\D/g, ''); }      // ٠١٢٣ / ۰۱۲۳ → 0123
 function devId() { var d = ls('cmms_dev'); if (!d) { try { var a = new Uint8Array(12); crypto.getRandomValues(a); d = Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); } catch (x) { d = String(Date.now()) + Math.random().toString(16).slice(2, 10); } ls('cmms_dev', d); } return d; }
 function boardMe() { try { return JSON.parse(ls('cmms_board_me_' + BOOT.board) || 'null'); } catch (x) { return null; } }
 function boardLoad(pin, quiet) {
@@ -2469,7 +2471,7 @@ function vInstall() {
 function vBoard() {
   if (S.instGate) return vInstall();
   var d = S.boardData, h = '<div style="max-width:720px;margin:0 auto;padding:14px">', lang = '<button type="button" class="link" data-act="lang" style="float:inline-end">' + (S.lang === 'ar' ? 'English' : 'عربي') + '</button>';
-  if (!d) return h + lang + '<form id="fboard" class="card" style="margin-top:30px;text-align:center"><h2>' + t('Technicians board') + '</h2><p class="muted">' + t('Enter the 4-digit code from your supervisor') + '</p>' +
+  if (!d) return h + lang + '<form id="fboard" class="card" style="margin-top:30px;text-align:center"><h2>' + t('Technicians board') + (S.boardInfo ? ' · ' + esc(t(S.boardInfo.trade)) : '') + '</h2>' + (S.boardInfo ? '<p class="sm" style="margin:-4px 0 6px"><b>' + t('Enter the code of this board') + ': ' + esc(t(S.boardInfo.trade)) + '</b></p>' : '') + '<p class="muted">' + t('Enter the 4-digit code from your supervisor') + '</p>' +
     '<input name="pin" inputmode="numeric" maxlength="4" autocomplete="off" style="font-size:28px;letter-spacing:10px;text-align:center;width:180px;padding:8px" required>' + (S.boardErr ? '<p class="bad">' + t(S.boardErr) + '</p>' : '') +
     '<div style="margin-top:12px"><button class="btn"' + (S.boardBusy ? ' disabled' : '') + '>' + t(S.boardBusy ? 'Loading…' : 'Open board') + '</button></div></form></div>';
   var me = boardMe();
@@ -2591,6 +2593,9 @@ function startApp() {
     S.pubBoard = true; S.lang = ls('cmms_lang') || 'ar';
     if (needInstall()) { S.instGate = true; render(); setTimeout(function () { S.instWaited = 1; if (S.instGate) render(); }, 6000); return; }      // opened in the phone's browser: install the app first, with the steps
     var pin = ls('cmms_board_' + BOOT.board); if (pin) boardLoad(pin); else render();
+    S.boardInfo = (function () { try { return JSON.parse(ls('cmms_boardi_' + BOOT.board) || 'null'); } catch (e) { return null; } })();
+    call('pub.boardInfo', { k: BOOT.board }, true).then(function (d) { S.boardInfo = d; ls('cmms_boardi_' + BOOT.board, JSON.stringify(d)); if (!S.boardData) render(); })
+      .catch(function (r) { if (r && r.error) { S.boardErr = r.error; S.boardInfo = null; if (!S.boardData) render(); } });
     setInterval(function () { if (S.boardData && !document.hidden) boardLoad(ls('cmms_board_' + BOOT.board), true); }, 60000);
     return;
   }
