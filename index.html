@@ -205,6 +205,7 @@ var AR = {
   'Cost':'التكلفة','Finished in the month':'المنجز خلال الشهر',
   'No internet: this is the copy saved on this phone. Record the work and take the signature; it is sent by itself when the internet is back.':'بدون إنترنت: هذي النسخة المحفوظة على الجوال. سجّل الشغل وخذ توقيع الساكن، وينرسل لحاله لما يرجع النت.','No internet, and this order is not saved on this phone yet. Open it once while connected (or open the trades board while connected), then it works without internet.':'ما فيه إنترنت، وهذا الطلب مو محفوظ على الجوال. افتحه مرة وأنت متصل (أو افتح لوحة الفنيين وأنت متصل)، وبعدها يشتغل بدون إنترنت.','No internet: this is the last list saved on this phone. Orders saved on it open and can be signed; they are sent when the internet is back.':'بدون إنترنت: هذي آخر قائمة محفوظة على الجوال. الطلبات المحفوظة تنفتح وتنوقّع، وتنرسل لما يرجع النت.','No internet. Connect once to open the board; after that it works without internet.':'ما فيه إنترنت. اتصل مرة وحدة عشان تفتح اللوحة، وبعدها تشتغل بدون إنترنت.','Too many wrong attempts on this phone. Try again in an hour.':'محاولات خاطئة كثيرة من هذا الجوال. حاول بعد ساعة.','This browser cannot install the app.':'هذا المتصفح ما يقدر يثبّت التطبيق.','Continue in the browser (works only with internet)':'كمّل من المتصفح (يشتغل بالإنترنت فقط)',
   'Change your temporary password first':'غيّر كلمة المرور المؤقتة أول','Enter the code of this board':'اكتب رمز لوحة هذا التخصص',
+  'Stock':'المخزون','Needed on site':'المطلوب للموقع','Spare parts needed on site':'قطع الغيار المطلوبة في الموقع','On the way to the site':'في الطريق للموقع','Search by part, order or location…':'ابحث بالقطعة أو رقم الطلب أو الموقع…','No spare parts waiting on open work orders.':'ما فيه قطع غيار مطلوبة على طلبات مفتوحة.','Part lines':'البنود','Quantity':'الكمية','Total quantity':'إجمالي الكمية','Total by part':'الإجمالي حسب القطعة','Parts by work order':'القطع حسب أمر العمل','Requested':'تاريخ الطلب','Days':'الأيام','Requested as':'طُلبت باسم','Spare parts list from the system':'قائمة قطع غيار صادرة من النظام','Stage':'المرحلة',
   'HVAC':'تكييف','Plumbing':'سباكة','Electrical':'كهرباء','Mechanical':'ميكانيكا','Fire Fighting':'مكافحة حريق','Civil':'مدني','General Maintenance':'صيانة عامة'
 };
 
@@ -1112,9 +1113,62 @@ V.locs = function () {
   return '<div class="head"><h2>' + t('Locations') + ' <span class="muted sm">' + S.nodes.length + '</span></h2><span class="sp"></span>' + (edit ? '<button class="btn ghost" data-act="node.bulkDlg">' + t('Bulk create') + '</button><button class="btn" data-act="node.dlg">+ ' + t('Add location') + '</button>' : '') + '</div>' +
     '<div class="card" style="padding:4px">' + (roots.length ? rows(roots, 0) : empty()) + '</div>';
 };
+/* ---- spare parts needed on site: every part still waiting on an open work order, with its order (Store page, second tab) */
+function needLines() {
+  var out = [];
+  S.orders.forEach(function (o) {
+    if (o.status === 'Deleted' || o.status === 'Closed' || o.status === 'Cancelled' || o.lite) return;
+    (o.parts || []).forEach(function (l) { if (!l.issued && !l.returned) out.push({ name: l.name, qty: Number(l.qty) || 0, reqName: l.reqName || '', way: !!l.inStock, id: o.id, status: o.status, trade: o.trade || '', path: path(o.nodeId), at: (o.spr && o.spr.at) || o.createdAt }); });
+  });
+  return out.sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); });
+}
+function needStage(l) { return l.way ? t('On the way to the site') : stLabel(l.status); }
+function daysSince(iso) { var x = Date.parse(iso); return isNaN(x) ? '' : Math.max(0, Math.floor((Date.now() - x) / 864e5)); }
+function needTotals(lines) {      // one row per part: total quantity and the orders that need it
+  var by = {}; lines.forEach(function (l) { var k = l.name.toLowerCase(), x = by[k] = by[k] || { name: l.name, qty: 0, ids: [] }; x.qty += l.qty; if (x.ids.indexOf(l.id) < 0) x.ids.push(l.id); });
+  return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.qty - a.qty || a.name.localeCompare(b.name); });
+}
+function vNeed() {
+  var all = needLines(), tr = S.f.ntr || '', st = S.f.nst || '', q = (S.f.q || '').toLowerCase();
+  var stages = []; all.forEach(function (l) { var s = needStage(l); if (stages.indexOf(s) < 0) stages.push(s); });
+  var list = all.filter(function (l) { return (!tr || l.trade === tr) && (!st || needStage(l) === st) && (!q || (l.name + ' ' + l.id + ' ' + l.path).toLowerCase().indexOf(q) >= 0); });
+  var orders = {}; list.forEach(function (l) { orders[l.id] = 1; });
+  var trs = tradeSup() ? myTrades() : BOOT.trades;
+  var h = '<div class="ofbar"><label class="of"><span>' + t('Trade') + '</span><select data-f="ntr"><option value="">' + t('All trades') + '</option>' + trs.map(function (x) { return '<option value="' + esc(x) + '"' + (tr === x ? ' selected' : '') + '>' + esc(t(x)) + '</option>'; }).join('') + '</select></label>' +
+    '<label class="of"><span>' + t('Stage') + '</span><select data-f="nst"><option value="">' + t('All') + '</option>' + stages.map(function (x) { return '<option' + (st === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></label></div>' +
+    '<input class="search" id="q" data-f="q" value="' + esc(S.f.q || '') + '" placeholder="' + t('Search by part, order or location…') + '">';
+  if (!list.length) return h + '<div class="card"><p>✅ ' + t('No spare parts waiting on open work orders.') + '</p></div>';
+  h += '<div class="tiles"><div class="tile"><b>' + list.length + '</b><span class="muted sm">' + t('Part lines') + '</span></div><div class="tile"><b>' + list.reduce(function (a, l) { return a + l.qty; }, 0) + '</b><span class="muted sm">' + t('Total quantity') + '</span></div><div class="tile"><b>' + Object.keys(orders).length + '</b><span class="muted sm">' + t('Work orders') + '</span></div></div>';
+  h += '<div class="card scroll"><h3>' + t('Total by part') + '</h3><table class="t"><tr><th>' + t('Part') + '</th><th class="num">' + t('Quantity') + '</th><th>' + t('Work orders') + '</th></tr>' + needTotals(list).map(function (x) {
+    return '<tr><td>' + esc(x.name) + '</td><td class="num"><b>' + x.qty + '</b></td><td class="sm">' + x.ids.map(function (id) { return '<button class="link sm" style="padding:0" data-act="go" data-n="order" data-id="' + esc(id) + '">' + esc(id) + '</button>'; }).join(' ') + '</td></tr>'; }).join('') + '</table></div>';
+  h += '<div class="card scroll"><h3>' + t('Parts by work order') + '</h3><table class="t"><tr><th>' + t('Part') + '</th><th class="num">' + t('Quantity') + '</th><th>' + t('Work order') + '</th><th>' + t('Location') + '</th><th>' + t('Trade') + '</th><th>' + t('Stage') + '</th><th>' + t('Requested') + '</th><th class="num">' + t('Days') + '</th></tr>' + list.map(function (l) {
+    var dd = daysSince(l.at);
+    return '<tr><td>' + esc(l.name) + (l.reqName ? '<div class="muted sm">' + t('Requested as') + ': ' + esc(l.reqName) + '</div>' : '') + '</td><td class="num"><b>' + l.qty + '</b></td><td><button class="link" style="padding:0" data-act="go" data-n="order" data-id="' + esc(l.id) + '">' + esc(l.id) + '</button></td><td class="sm">' + esc(l.path) + '</td><td>' + esc(t(l.trade || 'No trade')) + '</td><td class="sm">' + esc(needStage(l)) + '</td><td class="nw sm"><bdi dir="ltr">' + esc(fd(l.at)) + '</bdi></td><td class="num' + (dd >= 7 ? ' bad' : '') + '">' + dd + '</td></tr>';
+  }).join('') + '</table></div>';
+  return h;
+}
+// Printed list (same marks as the reports): header with the logos, numbered copy, QR at the top of every page.
+function printNeed(lines, w, pr, trade) {
+  var st = S.settings, logo = function (src, alt) { return src ? '<img src="' + esc(src) + '" alt="">' : '<b>' + esc(alt || '') + '</b>'; }, mk = reportMarks({ partial: false }, pr);
+  function L(en) { var ar = AR[en]; return ar ? (S.lang === 'ar' ? esc(ar) + ' <span class="o">' + esc(en) + '</span>' : esc(en) + ' <span class="o">' + esc(ar) + '</span>') : esc(en); }
+  var orders = {}; lines.forEach(function (l) { orders[l.id] = 1; });
+  var hdr = '<table class="hdr"><tr><td style="width:18%">' + logo(st.logoLeft, '') + '</td><td><div style="font-size:14pt;font-weight:700">Spare Parts Needed on Site · قطع الغيار المطلوبة في الموقع</div><div>' + esc(st.company || '') + (st.client ? ' · ' + esc(st.client) : '') + '</div></td><td style="width:18%">' + logo(st.logoRight, st.company) + '</td></tr></table>';
+  var info = '<table><tr><th>List No. · رقم القائمة</th><th>Date · التاريخ</th><th>Trade · التخصص</th><th>Part lines · البنود</th><th>Total qty · إجمالي الكمية</th><th>Work orders · أوامر العمل</th></tr><tr><td dir="ltr">' + esc(pr.id) + '</td><td dir="ltr">' + esc(fd(pr.at)) + '</td><td>' + esc(trade ? trade + ' · ' + (AR[trade] || '') : 'All trades · كل التخصصات') + '</td><td class="num">' + lines.length + '</td><td class="num">' + lines.reduce(function (a, l) { return a + l.qty; }, 0) + '</td><td class="num">' + Object.keys(orders).length + '</td></tr></table>';
+  var body = '<h3>' + L('Total by part') + '</h3>' + kTbl(true, [L('Part'), L('Quantity'), L('Work orders')], needTotals(lines).map(function (x) { return [esc(x.name), x.qty, esc(x.ids.join(', '))]; }), [2]) +
+    '<h3>' + L('Parts by work order') + '</h3>' + kTbl(true, [L('Part'), L('Quantity'), L('Work order'), L('Location'), L('Trade'), L('Stage'), L('Requested'), L('Days')], lines.map(function (l) {
+      return [esc(l.name) + (l.reqName ? ' <span class="o">(' + esc(l.reqName) + ')</span>' : ''), l.qty, '<span dir="ltr">' + esc(l.id) + '</span>', esc(l.path), L(l.trade || 'No trade'), esc(needStage(l)), '<span dir="ltr">' + esc(String(fd(l.at)).slice(0, 10)) + '</span>', daysSince(l.at)];
+    }), [2, 3, 4, 5, 6]);
+  if (!lines.length) body = '<p>' + esc(t('No spare parts waiting on open work orders.')) + '</p>';
+  printDoc(pr.id, '<style>' + MARK_CSS + RPT_CSS + '.rp .kt th,.rp .kt td{font-size:8.5pt}</style><div class="pwrap rp">' + onEveryPage(mk.head, hdr + info + body + mk.foot) + mk.wm + '</div>', false, w);
+}
 V.parts = function () {
+  var need = needLines(), tab = '<div class="chips" style="margin:0 0 12px"><button class="chip' + (S.f.ptab !== 'need' ? ' on' : '') + '" data-act="ptab" data-v="">' + t('Stock') + '</button><button class="chip' + (S.f.ptab === 'need' ? ' on' : '') + '" data-act="ptab" data-v="need">' + t('Needed on site') + (need.length ? ' <b>' + need.length + '</b>' : '') + '</button></div>';
+  if (S.f.ptab === 'need') return '<div class="head"><h2>' + t('Spare parts needed on site') + '</h2><span class="sp"></span>' + (canPrint() ? '<button class="btn ghost" data-act="need.preview">👁 ' + t('Preview') + '</button> <button class="btn" data-act="need.print">🖨 ' + t('Print') + '</button>' : '') + '</div>' + tab + vNeed();
+  return storeView(tab);
+};
+function storeView(tab) {
   var q = (S.f.q || '').toLowerCase(), list = S.parts.filter(function (p) { return !q || (p.code + ' ' + p.name + ' ' + p.bin).toLowerCase().indexOf(q) >= 0; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-  return '<div class="head"><h2>' + t('Store') + '</h2><span class="sp"></span>' + (has('stock') ? '<button class="btn" data-act="part.dlg">+ ' + t('New part') + '</button>' : '') + '</div>' +
+  return '<div class="head"><h2>' + t('Store') + '</h2><span class="sp"></span>' + (has('stock') ? '<button class="btn" data-act="part.dlg">+ ' + t('New part') + '</button>' : '') + '</div>' + tab +
     '<input class="search" id="q" data-f="q" value="' + esc(S.f.q || '') + '" placeholder="' + t('Search…') + '">' +
     (list.length ? '<div class="card scroll"><table class="t"><tr><th>' + t('Code') + '</th><th>' + t('Name') + '</th><th>' + t('Trade') + '</th><th>' + t('On hand') + '</th><th>' + t('Minimum') + '</th><th>' + t('Bin') + '</th><th>' + t('Unit cost') + '</th><th></th></tr>' + list.slice(0, S.f.limit).map(function (p) {
       return '<tr><td>' + esc(p.code) + '</td><td>' + esc(p.name) + '</td><td>' + esc(t(p.trade || '')) + '</td><td><b class="' + (p.onHand <= p.min ? 'bad' : '') + '">' + esc(p.onHand) + '</b></td><td>' + esc(p.min) + '</td><td>' + esc(p.bin) + '</td><td>' + money(p.cost || 0) + '</td><td>' + (has('stock') ? '<button class="link sm" data-act="part.dlg" data-id="' + p.id + '">' + t('Edit') + '</button>' : '') + (has('partsDelete') ? '<button class="link sm bad" data-act="part.delete" data-id="' + p.id + '">' + t('Delete') + '</button>' : '') + '</td></tr>';
@@ -1751,6 +1805,12 @@ var A = {
     preview(function () { printReport(K.d, null, { id: (kpiKind() ? 'RPU-' : 'RPT-') + a.month + (a.trade ? ' · ' + t(a.trade) : ''), n: '—', by: S.me.name, at: new Date().toISOString() }, kpiKind()); });
   },
   'kpi.reload': function () { S.kpi = null; kpiLoad(); render(); },
+  'ptab': function (d) { S.f.ptab = d.v || ''; S.f.q = ''; render(); },
+  'need.preview': function () { if (!canPrint()) return; var tr = S.f.ntr || ''; preview(function () { printNeed(needLines().filter(function (l) { return !tr || l.trade === tr; }), null, { id: 'RPP-' + todayR() + (tr ? ' · ' + t(tr) : ''), n: '—', by: S.me.name, at: new Date().toISOString() }, tr); }); },
+  'need.print': function () {      // prints what the server has now (trade filter only), numbered, with the QR check page
+    if (!canPrint()) return; var w = printWin(), tr = S.f.ntr || '';
+    call('parts.print', { trade: tr }).then(function (r) { withQr(function () { printNeed(r.lines, w, r.print, tr); }); }).catch(function () { if (w) try { w.close(); } catch (e) {} });
+  },
   'kpi.print': function () {
     if (!canPrint()) return;
     var w = printWin(), a = kpiArgs(), kind = kpiKind();
@@ -2528,9 +2588,9 @@ function vVerify() {
   if (!d) return h + '<p class="muted">' + t('Loading…') + '</p></div>';
   if (d.kind === 'report') {      // a printed KPI report: the figures recorded when it was printed
     var s = d.s || {}, rr = function (k, v) { return '<tr><th style="text-align:start;padding:6px 10px 6px 0;color:#66736d;font-weight:500;width:50%">' + t(k) + '</th><td style="padding:6px 0">' + v + '</td></tr>'; }, dd = function (x) { return '<bdi dir="ltr" style="white-space:nowrap">' + esc(fd(x)) + '</bdi>'; };
-    return h + '<div class="card" style="padding:18px"><div class="muted sm">' + esc(d.company || '') + '</div><h2 style="margin:4px 0 2px">✅ ' + t(d.rk === 'uni' ? 'Work orders report from the system' : 'KPI report from the system') + '</h2><p class="muted sm" style="margin:0 0 12px">' + t('These are the figures recorded when the report was printed. Compare them with the paper.') + '</p>' +
-      '<div style="font-size:20px;font-weight:700;margin-bottom:8px" dir="ltr">' + esc(d.id) + '</div><table style="width:100%;border-collapse:collapse">' + rr('Month', esc(monthName(d.ym))) + rr('Trade', esc(d.trade ? t(d.trade) : t('All trades'))) +
-      (d.partial ? rr('Status', '<b class="warn">' + t('Preliminary — the month had not ended') + '</b>') : '') + rr('Orders received', esc(s.rec)) + rr('Work finished', esc(s.done)) + rr('On-time (SLA)', esc(pctTxt(s.sla))) + rr('Backlog at month end', esc(s.backlog)) + rr('Overdue at month end', esc(s.overdue)) + (d.rk === 'uni' ? rr('Completion rate (within the period)', esc(pctTxt(s.donePct))) + rr('Spare parts requests (SPR)', esc(s.spr == null ? '—' : s.spr)) : rr('PM compliance', esc(pctTxt(s.pm))) + rr('Rework rate', esc(pctTxt(s.rework)))) +
+    return h + '<div class="card" style="padding:18px"><div class="muted sm">' + esc(d.company || '') + '</div><h2 style="margin:4px 0 2px">✅ ' + t(d.rk === 'parts' ? 'Spare parts list from the system' : d.rk === 'uni' ? 'Work orders report from the system' : 'KPI report from the system') + '</h2><p class="muted sm" style="margin:0 0 12px">' + t('These are the figures recorded when the report was printed. Compare them with the paper.') + '</p>' +
+      '<div style="font-size:20px;font-weight:700;margin-bottom:8px" dir="ltr">' + esc(d.id) + '</div><table style="width:100%;border-collapse:collapse">' + (d.rk === 'parts' ? rr('Date', esc(d.day)) : rr('Month', esc(monthName(d.ym)))) + rr('Trade', esc(d.trade ? t(d.trade) : t('All trades'))) +
+      (d.rk === 'parts' ? rr('Part lines', esc(s.lines)) + rr('Total quantity', esc(s.qty)) + rr('Work orders', esc(s.orders)) + rr('On the way to the site', esc(s.way)) : (d.partial ? rr('Status', '<b class="warn">' + t('Preliminary — the month had not ended') + '</b>') : '') + rr('Orders received', esc(s.rec)) + rr('Work finished', esc(s.done)) + rr('On-time (SLA)', esc(pctTxt(s.sla))) + rr('Backlog at month end', esc(s.backlog)) + rr('Overdue at month end', esc(s.overdue)) + (d.rk === 'uni' ? rr('Completion rate (within the period)', esc(pctTxt(s.donePct))) + rr('Spare parts requests (SPR)', esc(s.spr == null ? '—' : s.spr)) : rr('PM compliance', esc(pctTxt(s.pm))) + rr('Rework rate', esc(pctTxt(s.rework))))) +
       rr('Printed copies', esc(String(d.prints || 0)) + (d.lastPrint ? ' · ' + t('last') + ': ' + dd(d.lastPrint.at) + ' · ' + esc(d.lastPrint.by) : '')) + '</table><p class="muted sm" style="margin:12px 0 0">' + t('Checked at') + ' ' + dd(d.now) + '</p></div></div>';
   }
   var col = d.status === 'Closed' ? 'ok' : d.status === 'Cancelled' || d.status === 'Deleted' ? 'bad' : 'warn';
