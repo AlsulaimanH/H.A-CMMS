@@ -1764,9 +1764,10 @@ function jobsOf(trade) { return (S.jobs || []).filter(function (j) { return !tra
 function jobById(id) { return (S.jobs || []).filter(function (j) { return j.id === id; })[0] || null; }
 function jobGuess(o) {      // same rule as the server: the longest keyword found in the description, within the trade
   var txt = arNorm((o.type === 'PM' ? 'صيانة وقائية ' : '') + (o.desc || '')), best = null, sc = 0;
-  jobsOf(o.trade).forEach(function (j) { String(j.kw || '').split(/[,،]/).forEach(function (k) { k = arNorm(k).trim(); if (k && txt.indexOf(k) >= 0 && k.length > sc) { sc = k.length; best = j; } }); });
+  jobsOf(o.trade).forEach(function (j) { String(j.kw || '').split(/[,،]/).forEach(function (k) { k = arNorm(k).trim(); if (k && kwHit(txt, k) && k.length > sc) { sc = k.length; best = j; } }); });
   return best;
 }
+function kwHit(txt, k) { if (!/[a-z]/.test(k)) return txt.indexOf(k) >= 0; return new RegExp('(^|[^a-z])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 's?($|[^a-z])').test(txt); }
 function h2(x) { return Math.round(x * 100) / 100; }
 function jobOpts(trade, sel0) {
   var js = jobsOf(trade), other = trade ? (S.jobs || []).filter(function (j) { return j.trade && j.trade !== trade; }) : [];
@@ -1844,7 +1845,7 @@ V.labor = function () {
     }).join('') + '</table></div>';
 };
 // Recalculate the orders closed this month by standard time: the type is guessed from the description; check it, then apply.
-function rcLoad() { S.rc = { busy: 1 }; call('labor.recalc', { dry: 1 }, true).then(function (d) { S.rc = d; render(); }).catch(function () { S.rc = { err: 1 }; render(); }); }
+function rcLoad() { S.rc = { busy: 1 }; call('jobs.list', {}, true).then(function (j) { S.jobs = j.jobs; S.pnames = j.pnames; }, function () {}).then(function () { return call('labor.recalc', { dry: 1 }, true); }).then(function (d) { S.rc = d; render(); }).catch(function () { S.rc = { err: 1 }; render(); }); }
 function rcNew(r, job, qty) { var j = job === 'other' ? null : jobById(job); if (job === 'other') return Math.min(r.auto || 0, laborLimC().max); return j ? h2(j.h * (Number(qty) || 0)) : null; }
 function vRecalc() {
   var D = S.rc; if (!D) { setTimeout(rcLoad, 0); D = { busy: 1 }; }
@@ -2930,6 +2931,7 @@ function startApp() {
       setBoot(d); afterLogin();                                               // on screen at once from this device
       return call('sync', { revs: S.revs || {}, since: S.since || '', me: 1 }, true).then(function (x) {
         merge(x); applyMe(x); S.rev = x.rev; S.revs = x.revs; S.since = x.now; S.stale = false; render();
+        if (!S.jobs || !S.jobs.length) call('jobs.list', {}, true).then(function (j) { S.jobs = j.jobs; S.pnames = j.pnames; render(); }).catch(function () {});
         if (Date.now() - cb.at > CACHE_MAX) call('boot', { gz: GZ }, true).then(function (b) { if (b && b.gz) saveBoot(b.gz); }).catch(function () {});
       }, function (r) { if (!S.token) return; S.stale = true; });              // signed out (expired) is handled by call(); otherwise the next ping retries
     }).catch(function () { dropCache(); full(); });
